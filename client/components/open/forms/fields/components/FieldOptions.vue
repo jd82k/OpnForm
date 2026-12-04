@@ -554,7 +554,6 @@
           formats: [
             'bold',
             'color',
-            'font',
             'italic',
             'link',
             'underline',
@@ -565,7 +564,9 @@
             toolbar: [
               ['bold', 'italic', 'underline', 'strike'],
               ['link'],
-              [{ list: 'ordered' }, { list: 'bullet' }]
+              [{ list: 'ordered' }, { list: 'bullet' }],
+              [{ color: TOOLBAR_COLORS }],
+              ['clean']
             ]
           }
         }"
@@ -657,6 +658,7 @@ import { format } from 'date-fns'
 import { default as _has } from 'lodash/has'
 import blocksTypes from '~/data/blocks_types.json'
 import BlockMediaOptions from '~/components/open/forms/components/media/BlockMediaOptions.vue'
+import { TOOLBAR_COLORS } from '~/lib/quill/toolbarColors.js'
 
 export default {
   name: 'FieldOptions',
@@ -673,7 +675,7 @@ export default {
   },
   setup() {
     const { current: currentWorkspace } = useCurrentWorkspace()
-    return { currentWorkspace }
+    return { currentWorkspace, TOOLBAR_COLORS }
   },
   data() {
     return {

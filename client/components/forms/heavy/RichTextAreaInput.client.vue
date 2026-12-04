@@ -128,6 +128,7 @@ import { inputProps, useFormInput } from '../useFormInput.js'
 import QuillyEditor from './components/QuillyEditor.vue'
 import MentionDropdown from './components/MentionDropdown.vue'
 import registerMentionExtension from '~/lib/quill/quillMentionExtension.js'
+import { TOOLBAR_COLORS, showUnlistedColors } from '~/lib/quill/toolbarColors.js'
 import { richTextAreaInputTheme } from '~/lib/forms/themes/rich-text-area-input.theme.js'
 
 // Global icon registration - only happens once
@@ -218,6 +219,7 @@ if (import.meta.client) {
 
 // Handle editor ready event
 const onEditorReady = (quillInstance) => {
+  showUnlistedColors(quillInstance)
   // If we have a mention module, get its state
   if (props.enableMentions && quillInstance) {
     const mentionModule = quillInstance.getModule('mention')
@@ -237,8 +239,10 @@ const onEditorReady = (quillInstance) => {
 }
 
 const buildQuillOptions = (includeFullscreen = false) => {
-  // Build formats array dynamically based on enabled features
-  const baseFormats = ['bold', 'color', 'italic', 'link', 'strike', 'underline', 'header', 'list']
+  // Build formats array dynamically based on enabled features. Every format kept here has its
+  // control in the toolbar, so text pasted with it shows it and can lose it; "clean" takes off
+  // them all. Quill drops any other format when text is pasted.
+  const baseFormats = ['bold', 'color', 'background', 'italic', 'link', 'strike', 'underline', 'header', 'list', 'align']
   
   const baseOptions = {
     placeholder: props.placeholder || '',
@@ -246,11 +250,13 @@ const buildQuillOptions = (includeFullscreen = false) => {
     formats: baseFormats,
     modules: {
       toolbar: [
-        [{ 'header': 1 }, { 'header': 2 }],
+        [{ header: [1, 2, 3, 4, 5, 6, false] }],
         ['bold', 'italic', 'underline', 'strike'],
         ['link'],
         [{ list: 'ordered' }, { list: 'bullet' }],
-        [{ color: [] }],
+        [{ align: [] }],
+        [{ color: TOOLBAR_COLORS }, { background: TOOLBAR_COLORS }],
+        ['clean'],
         ...(props.enableImage ? [['image']] : []),
       ],
       keyboard: {
@@ -375,6 +381,14 @@ const showCharLimit = computed(() => {
 
   .ql-header {
     @apply rounded-md;
+  }
+
+  // The palettes' first swatch, no color (lib/quill/toolbarColors.js): a crossed-out bar above
+  // the colors.
+  .ql-snow .ql-color-picker .ql-picker-item:not([data-value]) {
+    width: calc(100% - 4px);
+    background: linear-gradient(to top right, transparent calc(50% - 1px), #e60000, transparent calc(50% + 1px)) #fff;
+    border-color: var(--color-neutral-300);
   }
 
   .ql-editor.ql-blank:before {
