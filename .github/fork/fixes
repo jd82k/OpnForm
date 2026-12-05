@@ -1,0 +1,35 @@
+# The fixes in "patched", applied in this order: one line each, the branch, a link to its pull
+# request or issue upstream, and what it fixes, separated by tabs. Take a line out once upstream
+# has released the fix (PATCHED.md lists it under "Fixes now in the release").
+fix/phone-input-nanp-dial-code	https://github.com/OpnForm/OpnForm/pull/1451	The phone input's country list gives 21 countries of the +1 region a dial code with an area code, and Cayman Islands +345, so their numbers are corrupted
+feat/phone-example-placeholder	https://github.com/OpnForm/OpnForm/pull/1460	A phone field without a placeholder gives no hint of how a number is written in the selected country
+fix/embedded-form-shrink	https://github.com/OpnForm/OpnForm/pull/1452	An embedded form's frame never gets shorter
+fix/captcha-frame-height	https://github.com/OpnForm/OpnForm/pull/1453	Opening the captcha sets an embedded form's frame to 500 pixels, closing it to 0
+fix/hcaptcha-challenge-in-frame	https://github.com/OpnForm/OpnForm/pull/1454	In an embedded form the hCaptcha challenge opens in the middle of the form, far from its checkbox
+fix/submit-error-message	https://github.com/OpnForm/OpnForm/pull/1455	A failed submission shows the request ("[POST] ...: 429") instead of a message
+fix/submission-created-at-utc	https://github.com/OpnForm/OpnForm/pull/1456	The submissions table shows Created at in UTC, so an evening submission in the Americas shows the next day
+# Made on upstream's main, whose RichTextAreaInput.vue and translations changed after v2.8.7: these
+# two are the same changes made to fit v2.8.7. Use the pull requests' branches after the next release.
+fork/rich-text-toolbar-v2.8.7	https://github.com/OpnForm/OpnForm/pull/1457	The rich text toolbar hides formats the editor keeps (pasted colors, headings 3 to 6), so they cannot be seen or removed
+fork/rich-text-html-source-v2.8.7	https://github.com/OpnForm/OpnForm/pull/1458	No way to edit a rich text's HTML, to paste markup from elsewhere
+feat/custom-date-format	https://github.com/OpnForm/OpnForm/pull/1459	A date field offers only two display formats, and emails show a month-first date with slashes
+fix/enforce-field-limits	https://github.com/OpnForm/OpnForm/pull/1465	The server takes answers beyond a field's character limit, rating, scale or slider range, single file or left-out phone countries
+fix/validate-partial-submissions	https://github.com/OpnForm/OpnForm/pull/1466	A partial submission is saved without any check, whatever its values
+fix/signature-files	https://github.com/OpnForm/OpnForm/pull/1467	Any data or uploaded file is saved as a signature
+fix/generated-ids	https://github.com/OpnForm/OpnForm/pull/1468	A respondent can choose the UUID or auto-increment ID of their own submission
+feat/submission-completed-at	https://github.com/OpnForm/OpnForm/pull/1469	A partial submission finished later keeps only the moment it was started, not when it was submitted
+fix/partial-submission-update	https://github.com/OpnForm/OpnForm/pull/1470	Updating a submission through the API changes only the answers sent, as the API reference says, instead of failing on required fields or clearing the rest
+fix/team-edits-skip-integrations	https://github.com/OpnForm/OpnForm/pull/1471	Editing a submission as the form's team no longer resends notifications or adds another Google Sheets row
+# Made on upstream's main, whose BlockRenderer.vue changed after v2.8.7: the same change made to fit
+# v2.8.7. Use feat/internal-fields after the next release.
+fork/internal-fields-v2.8.7	https://github.com/OpnForm/OpnForm/pull/1472	Internal fields: only the form's team fills them in, from the submissions table or the API; respondents never see or set them
+fix/hidden-field-answers	https://github.com/OpnForm/OpnForm/pull/1473	A submission keeps the answers to fields hidden by logic, which are neither validated nor shown in notifications
+fix/preview-restart	https://github.com/OpnForm/OpnForm/pull/1478	The editor preview's Re-start does not bring the form back after a test submission
+# Made on upstream's main, whose BlockRenderer.vue changed after v2.8.7: the same change made to fit
+# v2.8.7. Use feat/select-other-option after the next release.
+fork/select-other-option-v2.8.7	https://github.com/OpnForm/OpnForm/pull/1479	Radio buttons and checkboxes cannot have an Other choice where the respondent types their own answer
+# Not sent upstream for now: a branch links to itself until it is.
+feat/cap-captcha	https://github.com/jd82k/OpnForm/tree/feat/cap-captcha	No captcha that runs on one's own server, only Google's reCAPTCHA and hCaptcha's service
+feat/stay-in-editor-after-save	https://github.com/jd82k/OpnForm/tree/feat/stay-in-editor-after-save	Saving an existing form leaves the editor for the share page, so one cannot save and go on editing
+# Waits for OpnForm's next release: made on main, which changed LoginForm.vue and GoogleOneTap.vue after v2.8.7.
+# fix/2fa-double-modal	https://github.com/OpnForm/OpnForm/pull/1449	Two 2FA windows stack on password login
