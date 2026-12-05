@@ -25,7 +25,8 @@
             "searchOrTypeToCreateNew": "Cerca o escriu per crear nou",
             "typeSomethingToAddAnOption": "Escriu alguna cosa per afegir una opció",
             "noOptionAvailable": "No hi ha opcions disponibles",
-            "create": "Crear"
+            "create": "Crear",
+            "other": "Altres"
         },
         "fileInput": {
             "invalidFileType": "Tipus de fitxer incorrecte. Només es permeten: {types}",

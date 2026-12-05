@@ -25,7 +25,8 @@
             "searchOrTypeToCreateNew": "Search or type to create new",
             "typeSomethingToAddAnOption": "Type something to add an option",
             "noOptionAvailable": "No option available",
-            "create": "Create"
+            "create": "Create",
+            "other": "Other"
         },
         "fileInput": {
             "invalidFileType": "Incorrect file type. Allowed only: {types}",

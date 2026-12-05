@@ -25,7 +25,8 @@
             "searchOrTypeToCreateNew": "शोधा किंवा नवीन तयार करण्यासाठी टाइप करा",
             "typeSomethingToAddAnOption": "पर्याय जोडण्यासाठी काहीतरी टाइप करा",
             "noOptionAvailable": "कोणताही पर्याय उपलब्ध नाही",
-            "create": "तयार करा"
+            "create": "तयार करा",
+            "other": "इतर"
         },
         "fileInput": {
             "invalidFileType": "चुकीचा फाइल प्रकार. फक्त हे प्रकार अनुमत आहेत: {types}",

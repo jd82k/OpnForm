@@ -25,7 +25,8 @@
             "searchOrTypeToCreateNew": "Goleki utawa ketik kanggo nggawe anyar",
             "typeSomethingToAddAnOption": "Ketik samubarang kanggo nambah pilihan",
             "noOptionAvailable": "Ora ana pilihan sing cumawis",
-            "create": "Gawe"
+            "create": "Gawe",
+            "other": "Liyane"
         },
         "fileInput": {
             "invalidFileType": "Jinis berkas ora bener. Sing diidini mung: {types}",

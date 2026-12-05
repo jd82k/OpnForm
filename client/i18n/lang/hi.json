@@ -25,7 +25,8 @@
             "searchOrTypeToCreateNew": "खोजें या लिखें नए बनाएं",
             "typeSomethingToAddAnOption": "कुछ लिखें जो विकल्प जोड़ने के लिए",
             "noOptionAvailable": "कोई विकल्प उपलब्ध नहीं है",
-            "create": "बनाएं"
+            "create": "बनाएं",
+            "other": "अन्य"
         },
         "fileInput": {
             "invalidFileType": "गलत फ़ाइल प्रकार। केवल इनकी अनुमति है: {types}",

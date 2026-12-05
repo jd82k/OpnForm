@@ -25,7 +25,8 @@
             "searchOrTypeToCreateNew": "Suchen oder Text eingeben, um Neues zu erstellen",
             "typeSomethingToAddAnOption": "Text eingeben, um eine Option hinzuzufügen",
             "noOptionAvailable": "Keine Option verfügbar",
-            "create": "Erstellen"
+            "create": "Erstellen",
+            "other": "Sonstiges"
         },
         "fileInput": {
             "invalidFileType": "Ungültiger Dateityp. Erlaubt sind nur: {types}",

@@ -25,7 +25,8 @@
             "searchOrTypeToCreateNew": "Hledejte nebo napište pro vytvoření nového",
             "typeSomethingToAddAnOption": "Napište něco pro přidání možnosti",
             "noOptionAvailable": "Žádné dostupné možnosti",
-            "create": "Vytvořit"
+            "create": "Vytvořit",
+            "other": "Jiné"
         },
         "fileInput": {
             "invalidFileType": "Nesprávný typ souboru. Povoleny jsou pouze: {types}",
