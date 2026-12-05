@@ -222,6 +222,16 @@ let resolveSdkBridgeReady
 const sdkBridgeReady = new Promise((resolve) => {
   resolveSdkBridgeReady = resolve
 })
+
+// Exposed before the first await: a parent's template ref gets this component as soon as its setup
+// starts, so what is exposed after an await never reaches it (the editor preview's Re-start).
+defineExpose({
+  restart: (...args) => restart(...args),
+  get formManager() {
+    return formManager
+  },
+})
+
 if (props.form) {
   formManager = useFormManager(props.form, props.mode, {
     darkMode: darkModeRef,
@@ -547,11 +557,6 @@ const passwordEntered = () => {
     addPasswordError(t('forms.password_required'))
   }
 }
-
-defineExpose({
-  restart,
-  formManager
-})
 
 </script>
 
