@@ -25,7 +25,8 @@
             "searchOrTypeToCreateNew": "Bilatu edo idatzi berria sortzeko",
             "typeSomethingToAddAnOption": "Idatzi zerbait aukera bat gehitzeko",
             "noOptionAvailable": "Ez dago aukerarik eskuragarri",
-            "create": "Sortu"
+            "create": "Sortu",
+            "other": "Beste bat"
         },
         "fileInput": {
             "invalidFileType": "Fitxategi mota okerra. Hauek bakarrik onartzen dira: {types}",
