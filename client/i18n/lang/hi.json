@@ -58,7 +58,9 @@
             "create": "बनाएं",
             "other": "अन्य",
             "optionNoLongerAvailable": "“{option}” अब उपलब्ध नहीं है।",
-            "noOptionsAvailableNow": "इस समय कोई विकल्प उपलब्ध नहीं है।"
+            "noOptionsAvailableNow": "इस समय कोई विकल्प उपलब्ध नहीं है।",
+            "optionFull": "भर गया",
+            "placesLeft": "शेष स्थान: {count}"
         },
         "fileInput": {
             "cancelUpload": "अपलोड रद्द करें",

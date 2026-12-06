@@ -150,7 +150,7 @@ import { useComponentRegistry } from '~/composables/components/useComponentRegis
 import TextBlock from '~/components/forms/core/TextBlock.vue'
 import { shuffleArray } from '~/lib/utils.js'
 import { getFieldOptions } from '~/lib/forms/field-options.js'
-import { OPTION_AVAILABLE, OPTION_CLOSED, OPTION_HIDDEN } from '~/lib/forms/option-states.js'
+import { OPTION_AVAILABLE, OPTION_CLOSED, OPTION_HIDDEN, heldAnswers, isFullFor } from '~/lib/forms/option-states.js'
 import { loadMentionParser } from '~/lib/forms/mention-parser-loader.js'
 
 const props = defineProps({
@@ -305,21 +305,37 @@ const rawOptions = computed(() => {
   return field?.[field?.type]?.options ?? field?.options ?? []
 })
 const stateMark = state => (state === OPTION_HIDDEN ? ' (Hidden)' : (state === OPTION_CLOSED ? ' (Closed)' : ''))
+// Options with a capacity (see option-states.js): a full one is marked for staff and, for
+// respondents, closed with the field's note or hidden; the places left show when the field says so
+const heldAnswerList = computed(() => (props.block ? heldAnswers(props.block, props.formManager?.heldAnswers?.value) : []))
+function placesLeft(count) {
+  const text = props.block?.capacity_remaining_text
+  return text ? text.replaceAll('{count}', String(count)) : t('forms.select.placesLeft', { count })
+}
 const displayedOptions = computed(() => {
   const options = selectOptions.value ?? []
   const states = optionStates.value?.options
-  if (!states) return options
+  const raw = new Map(rawOptions.value.map(option => [option.name, option]))
   if (showAllOptions.value) {
-    return options.map(option => (states[option.value] && states[option.value] !== OPTION_AVAILABLE
-      ? { ...option, name: option.name + stateMark(states[option.value]) }
-      : option))
+    return options.map((option) => {
+      const mark = raw.get(option.value)?.full === true ? ' (Full)' : stateMark(states?.[option.value])
+      return mark ? { ...option, name: option.name + mark } : option
+    })
   }
-  const notes = new Map(rawOptions.value.map(option => [option.name, option.closed_note]))
   return options
-    .filter(option => states[option.value] !== OPTION_HIDDEN)
-    .map(option => (states[option.value] === OPTION_CLOSED
-      ? { ...option, disabled: true, note: notes.get(option.value) || '' }
-      : option))
+    .filter(option => states?.[option.value] !== OPTION_HIDDEN)
+    .map((option) => {
+      const settings = raw.get(option.value)
+      if (states?.[option.value] === OPTION_CLOSED) {
+        const note = isFullFor(settings, heldAnswerList.value)
+          ? (props.block?.capacity_full_note || t('forms.select.optionFull'))
+          : (settings?.closed_note || '')
+        return { ...option, disabled: true, note }
+      }
+      return Number.isInteger(settings?.remaining) && settings.full !== true
+        ? { ...option, note: placesLeft(settings.remaining) }
+        : option
+    })
 })
 const otherState = computed(() => optionStates.value?.other ?? OPTION_AVAILABLE)
 

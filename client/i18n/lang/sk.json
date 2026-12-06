@@ -58,7 +58,9 @@
             "create": "Vytvoriť",
             "other": "Iné",
             "optionNoLongerAvailable": "Možnosť „{option}“ už nie je dostupná.",
-            "noOptionsAvailableNow": "Momentálne nie sú dostupné žiadne možnosti."
+            "noOptionsAvailableNow": "Momentálne nie sú dostupné žiadne možnosti.",
+            "optionFull": "Obsadené",
+            "placesLeft": "Voľné miesta: {count}"
         },
         "fileInput": {
             "cancelUpload": "Zrušiť nahrávanie",

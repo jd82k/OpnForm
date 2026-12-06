@@ -7,6 +7,12 @@ import { fieldsHiddenByLogic } from './hidden-by-logic.js'
  * be chosen. An option starts in its default state and may have one logic rule: an option available
  * by default can be hidden or closed, a hidden one shown, a closed one opened.
  * Keep in sync with FormOptionStates in the API.
+ *
+ * An option may also have a capacity (FormOptionCapacity in the API): the API serves the form with
+ * "full" on each limited option that has no place left. A full option is closed or hidden, as the
+ * field's capacity_full_state says, whatever its rule says: of the two states the stricter counts,
+ * so a rule can never open a full option again. A respondent editing their completed submission
+ * keeps the places it has: its answers ("held") are not held to the capacity.
  */
 export const OPTION_AVAILABLE = 'available'
 export const OPTION_CLOSED = 'closed'
@@ -26,6 +32,21 @@ const ACTION_STATES = {
 }
 
 const SELECT_TYPES = ['select', 'multi_select']
+const STRICTNESS = { [OPTION_AVAILABLE]: 0, [OPTION_CLOSED]: 1, [OPTION_HIDDEN]: 2 }
+
+function stricter(a, b) {
+  return STRICTNESS[b] > STRICTNESS[a] ? b : a
+}
+
+/** The state a full option of this field takes: closed by default, or hidden. */
+export function fullOptionState(field) {
+  return field?.capacity_full_state === OPTION_HIDDEN ? OPTION_HIDDEN : OPTION_CLOSED
+}
+
+/** Whether the option is full and so closed or hidden, its places held by the answers aside. */
+export function isFullFor(option, held = []) {
+  return option?.full === true && !held.includes(option.name)
+}
 
 export function defaultOptionState(option) {
   if (option?.default_state === OPTION_HIDDEN) return OPTION_HIDDEN
@@ -58,17 +79,20 @@ export function allowsOther(field) {
 /** Whether any option of the field, or its Other, may be anything but available. */
 export function hasOptionStates(field) {
   if (!SELECT_TYPES.includes(field?.type)) return false
-  const varies = option => defaultOptionState(option) !== OPTION_AVAILABLE || !!option?.logic?.conditions
+  const varies = option => defaultOptionState(option) !== OPTION_AVAILABLE || !!option?.logic?.conditions || option?.full === true
   return fieldOptions(field).some(varies) || (allowsOther(field) && varies(field.other_option))
 }
 
 /**
  * The states of the field's options, by option name, and of its Other (null without Other).
+ * @param {Array} held - The field's answers in the completed submission being edited, which keep their places
  */
-export function fieldOptionStates(field, data, properties = []) {
+export function fieldOptionStates(field, data, properties = [], held = []) {
   const options = {}
   for (const option of fieldOptions(field)) {
-    if (option?.name !== undefined && option?.name !== null) options[option.name] = optionState(option, data, properties)
+    if (option?.name === undefined || option?.name === null) continue
+    const state = optionState(option, data, properties)
+    options[option.name] = isFullFor(option, held) ? stricter(state, fullOptionState(field)) : state
   }
   return {
     options,
@@ -102,9 +126,10 @@ export function unavailableAnswers(field, value, states) {
  * @param {Array} properties - The form's fields
  * @param {Object} values - The answers, by field id
  * @param {Function} withComputedValues - Adds the computed variables' values to answers
+ * @param {Object} held - The answers of the completed submission being edited, by field id, which keep their places
  * @returns {{values: Object, removed: Object}} The answers left, and what was taken away, by field id
  */
-export function settleOptionAnswers(properties, values, withComputedValues = data => data) {
+export function settleOptionAnswers(properties, values, withComputedValues = data => data, held = {}) {
   const fields = (properties || []).filter(hasOptionStates)
   const removed = {}
   if (fields.length === 0) return { values, removed }
@@ -120,7 +145,7 @@ export function settleOptionAnswers(properties, values, withComputedValues = dat
     for (const field of fields) {
       if (hidden.includes(field.id)) continue
       const value = current[field.id]
-      const gone = unavailableAnswers(field, value, fieldOptionStates(field, data, properties))
+      const gone = unavailableAnswers(field, value, fieldOptionStates(field, data, properties, heldAnswers(field, held)))
       if (gone.length === 0) continue
       next = next ?? { ...current }
       next[field.id] = field.type === 'multi_select'
@@ -133,4 +158,9 @@ export function settleOptionAnswers(properties, values, withComputedValues = dat
   }
 
   return { values: current, removed }
+}
+
+/** The field's held answers (see fieldOptionStates), as a list. */
+export function heldAnswers(field, held) {
+  return answerList(field, held?.[field.id])
 }

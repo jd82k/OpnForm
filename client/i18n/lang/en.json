@@ -36,7 +36,9 @@
             "create": "Create",
             "other": "Other",
             "optionNoLongerAvailable": "“{option}” is no longer available.",
-            "noOptionsAvailableNow": "No options are currently available."
+            "noOptionsAvailableNow": "No options are currently available.",
+            "optionFull": "Full",
+            "placesLeft": "Places left: {count}"
         },
         "dateInput": {
             "select": "Select date",

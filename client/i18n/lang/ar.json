@@ -58,7 +58,9 @@
             "create": "إضافة",
             "other": "أخرى",
             "optionNoLongerAvailable": "الخيار «{option}» لم يعد متاحًا.",
-            "noOptionsAvailableNow": "لا توجد خيارات متاحة حاليًا."
+            "noOptionsAvailableNow": "لا توجد خيارات متاحة حاليًا.",
+            "optionFull": "ممتلئ",
+            "placesLeft": "الأماكن المتبقية: {count}"
         },
         "fileInput": {
             "cancelUpload": "إلغاء الرفع",

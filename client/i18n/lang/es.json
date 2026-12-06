@@ -58,7 +58,9 @@
             "create": "Crear",
             "other": "Otro",
             "optionNoLongerAvailable": "«{option}» ya no está disponible.",
-            "noOptionsAvailableNow": "No hay opciones disponibles en este momento."
+            "noOptionsAvailableNow": "No hay opciones disponibles en este momento.",
+            "optionFull": "Completo",
+            "placesLeft": "Plazas disponibles: {count}"
         },
         "fileInput": {
             "cancelUpload": "Cancelar subida",

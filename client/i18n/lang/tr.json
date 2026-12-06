@@ -58,7 +58,9 @@
             "create": "Oluştur",
             "other": "Diğer",
             "optionNoLongerAvailable": "“{option}” artık mevcut değil.",
-            "noOptionsAvailableNow": "Şu anda kullanılabilir seçenek yok."
+            "noOptionsAvailableNow": "Şu anda kullanılabilir seçenek yok.",
+            "optionFull": "Dolu",
+            "placesLeft": "Kalan yer: {count}"
         },
         "fileInput": {
             "cancelUpload": "Yüklemeyi iptal et",

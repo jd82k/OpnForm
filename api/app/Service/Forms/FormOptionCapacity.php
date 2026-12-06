@@ -1,0 +1,244 @@
+<?php
+
+namespace App\Service\Forms;
+
+use App\Models\Forms\Form;
+use App\Models\Forms\FormSubmission;
+use WeakMap;
+
+/**
+ * Options of a select or multi-select may have a capacity: how many completed submissions may choose
+ * them. A full option is closed or hidden, as the field sets (capacity_full_state), whatever its logic
+ * rule says: a rule can make a full option stricter but never open it again (see FormOptionStates).
+ * Partial submissions take no place; deleting a submission frees its place; the count is made anew
+ * each time from the stored answers, by option name, in the database. The form's team may go over a
+ * capacity.
+ *
+ * Settings: an option's "capacity" (empty for no limit); a field's "capacity_full_state" (closed, the
+ * default, or hidden), "capacity_full_note" (shown next to a full closed option, "Full" by default),
+ * "capacity_show_remaining" and "capacity_remaining_text" ("{count}" stands for the places left).
+ *
+ * The form is served with each limited option's "full", its "remaining" places when the field shows
+ * them, and for the form's team "taken"; respondents do not get the capacity itself.
+ */
+class FormOptionCapacity
+{
+    /** @var WeakMap<Form, array{key: string, taken: array}>|null */
+    private static ?WeakMap $taken = null;
+
+    /** The option's capacity, or null without one. */
+    public static function capacity(mixed $option): ?int
+    {
+        $capacity = is_array($option) ? ($option['capacity'] ?? null) : null;
+
+        return is_int($capacity) && $capacity >= 0 ? $capacity : null;
+    }
+
+    /** Whether any option of the field has a capacity. */
+    public static function hasCapacity(mixed $property): bool
+    {
+        // The id goes into a JSON path when counting, so only the usual characters of field ids
+        if (!is_array($property) || !in_array($property['type'] ?? null, ['select', 'multi_select'], true)
+            || !is_string($property['id'] ?? null) || !preg_match('/^[A-Za-z0-9_-]+$/', $property['id'])) {
+            return false;
+        }
+        foreach (FormOptionStates::options($property) as $option) {
+            if (self::capacity($option) !== null) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public static function formHasCapacity(Form $form): bool
+    {
+        foreach ($form->properties ?? [] as $property) {
+            if (self::hasCapacity($property)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** The state of a full option of this field. */
+    public static function fullState(array $property): string
+    {
+        return ($property['capacity_full_state'] ?? null) === FormOptionStates::HIDDEN
+            ? FormOptionStates::HIDDEN
+            : FormOptionStates::CLOSED;
+    }
+
+    /**
+     * How many completed submissions chose each limited option, by field id and option name. Counted
+     * in the database, one query per limited option, and kept for the rest of the request.
+     *
+     * @return array<string, array<string, int>>
+     */
+    public static function taken(Form $form): array
+    {
+        self::$taken ??= new WeakMap();
+        $key = md5(json_encode($form->properties ?? []));
+        if (($self = self::$taken[$form] ?? null) !== null && $self['key'] === $key) {
+            return $self['taken'];
+        }
+
+        $taken = [];
+        foreach ($form->properties ?? [] as $property) {
+            if (!self::hasCapacity($property)) {
+                continue;
+            }
+            foreach (FormOptionStates::options($property) as $option) {
+                if (self::capacity($option) !== null && self::isName($option['name'] ?? null)) {
+                    $name = (string) $option['name'];
+                    $taken[$property['id']][$name] = self::count($form, $property['id'], $name, null);
+                }
+            }
+        }
+        self::$taken[$form] = ['key' => $key, 'taken' => $taken];
+
+        return $taken;
+    }
+
+    /**
+     * The form's fields as served: each limited option with whether it is full, the places left when
+     * the field shows them, and for the form's team how many are taken; the capacity itself only for
+     * the team.
+     */
+    public static function serve(Form $form, array $properties, bool $forTeam): array
+    {
+        $taken = self::taken($form);
+        foreach ($properties as &$property) {
+            if (!self::hasCapacity($property)) {
+                continue;
+            }
+            // Where FormOptionStates::options() reads them: under the type, or at the field's root
+            $path = isset($property[$property['type']]['options']) ? [$property['type'], 'options'] : ['options'];
+            $options = data_get($property, implode('.', $path));
+            if (!is_array($options)) {
+                continue;
+            }
+            $showRemaining = ($property['capacity_show_remaining'] ?? false) === true;
+            foreach ($options as $i => $option) {
+                $capacity = self::capacity($option);
+                if ($capacity === null || !self::isName($option['name'] ?? null)) {
+                    continue;
+                }
+                $count = $taken[$property['id']][(string) $option['name']] ?? 0;
+                $option['full'] = $count >= $capacity;
+                if ($showRemaining) {
+                    $option['remaining'] = max(0, $capacity - $count);
+                }
+                if ($forTeam) {
+                    $option['taken'] = $count;
+                } else {
+                    unset($option['capacity']);
+                }
+                $options[$i] = $option;
+            }
+            data_set($property, implode('.', $path), $options);
+        }
+
+        return $properties;
+    }
+
+    /**
+     * The answers that choose a full option, by field id: those the submission did not have already.
+     * With Other, an answer of the respondent's own that is a limited option's name in other letter
+     * case counts as that option.
+     *
+     * @param  array  $data  The answers being saved
+     * @param  array  $had  The answers of the completed submission being edited, if any
+     * @param  int|null  $submissionId  The submission being saved, not counted
+     * @return array<string, string[]>
+     */
+    public static function fullAnswers(Form $form, array $data, array $had, ?int $submissionId): array
+    {
+        $full = [];
+        foreach ($form->properties ?? [] as $property) {
+            if (!self::hasCapacity($property)) {
+                continue;
+            }
+            $limited = [];
+            foreach (FormOptionStates::options($property) as $option) {
+                if (self::capacity($option) !== null && self::isName($option['name'] ?? null)) {
+                    $limited[(string) $option['name']] = self::capacity($option);
+                }
+            }
+            $asOption = function (string $answer) use ($limited, $property): string {
+                if (array_key_exists($answer, $limited) || !FormOptionStates::allowsOther($property)) {
+                    return $answer;
+                }
+                foreach (array_keys($limited) as $name) {
+                    if (mb_strtolower($name) === mb_strtolower($answer)) {
+                        return $name;
+                    }
+                }
+
+                return $answer;
+            };
+            $fieldId = $property['id'];
+            $new = array_diff(
+                array_map($asOption, self::answers($data[$fieldId] ?? null)),
+                array_map($asOption, self::answers($had[$fieldId] ?? null))
+            );
+            foreach (array_unique($new) as $name) {
+                if (array_key_exists($name, $limited) && self::count($form, $fieldId, $name, $submissionId) >= $limited[$name]) {
+                    $full[$fieldId][] = $name;
+                }
+            }
+        }
+
+        return $full;
+    }
+
+    /** The fields without the counts serve() adds, as when they are stored or copied into a template. */
+    public static function withoutCounts(array $properties): array
+    {
+        foreach ($properties as &$property) {
+            if (!is_array($property)) {
+                continue;
+            }
+            foreach ([($property['type'] ?? '') . '.options', 'options'] as $path) {
+                $options = data_get($property, $path);
+                if (is_array($options)) {
+                    data_set($property, $path, array_map(function ($option) {
+                        if (is_array($option)) {
+                            unset($option['full'], $option['remaining'], $option['taken']);
+                        }
+
+                        return $option;
+                    }, $options));
+                }
+            }
+        }
+
+        return $properties;
+    }
+
+    /** How many completed submissions, but the one given, chose the option of the field. */
+    private static function count(Form $form, string $fieldId, string $name, ?int $exceptSubmissionId): int
+    {
+        // A select's answer is the name, a multi-select's a list of names: "contains" matches both.
+        return FormSubmission::query()
+            ->where('form_id', $form->id)
+            ->where('status', FormSubmission::STATUS_COMPLETED)
+            ->when($exceptSubmissionId, fn ($query) => $query->whereKeyNot($exceptSubmissionId))
+            ->whereJsonContains("data->{$fieldId}", $name)
+            ->count();
+    }
+
+    /** @return string[] */
+    private static function answers(mixed $value): array
+    {
+        $values = is_array($value) ? array_values($value) : [$value];
+
+        return array_values(array_unique(array_map('strval', array_filter($values, [self::class, 'isName']))));
+    }
+
+    private static function isName(mixed $value): bool
+    {
+        return (is_string($value) && $value !== '') || is_int($value) || is_float($value);
+    }
+}

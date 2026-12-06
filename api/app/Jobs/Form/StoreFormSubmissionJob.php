@@ -11,6 +11,7 @@ use App\Models\Forms\FormSubmission;
 use App\Service\Billing\Feature;
 use App\Service\Forms\FormAutoIncrementSequence;
 use App\Service\Forms\FormLogicPropertyResolver;
+use App\Service\Forms\FormOptionCapacity;
 use Carbon\Carbon;
 use App\Service\Forms\SubmissionAttribution;
 use App\Service\Storage\StorageFileNameParser;
@@ -24,6 +25,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Stevebauman\Purify\Facades\Purify;
 
 /**
@@ -212,13 +214,13 @@ class StoreFormSubmissionJob implements ShouldQueue
             // Lock the form before anything else is read: on MySQL a transaction reads from the
             // moment of its first read, so a count made later would miss a submission saved
             // while this one waited for the lock. The team's saves lock it too, so that every
-            // path locks the form before the submission (the auto increment locks it later).
-            $limit = null;
-            if (!$this->isPartial && $this->form->max_submissions_count) {
-                $limit = Form::query()->whereKey($this->form->id)->lockForUpdate()->value('max_submissions_count');
+            // path locks the form before the submission (the auto increment locks it later). The
+            // limits are read again under the lock, in case the form was changed meanwhile.
+            $limits = null;
+            if (!$this->isPartial && ($this->form->max_submissions_count || FormOptionCapacity::formHasCapacity($this->form))) {
+                $limits = Form::query()->whereKey($this->form->id)->lockForUpdate()
+                    ->first(['id', 'max_submissions_count', 'properties']);
             }
-            // The form's team (allowCompletedUpdate) may complete a submission over the limit.
-            $checkLimits = $limit && !$this->allowCompletedUpdate;
 
             if ($recordToUpdate = $this->resolveRecordToUpdate($this->submissionData)) {
                 $this->submissionId = $recordToUpdate;
@@ -243,8 +245,9 @@ class StoreFormSubmissionJob implements ShouldQueue
 
             $isNewSubmission = !$submission->exists;
 
-            if ($checkLimits && $submission->status !== FormSubmission::STATUS_COMPLETED) {
-                $this->ensureBelowMaxSubmissions($limit);
+            // The form's team (allowCompletedUpdate) may complete a submission over the limits.
+            if ($limits && !$this->allowCompletedUpdate) {
+                $this->ensureWithinLimits($limits, $submission, $formData);
             }
 
             if ($this->isPartial) {
@@ -317,27 +320,47 @@ class StoreFormSubmissionJob implements ShouldQueue
     }
 
     /**
-     * With a maximum number of submissions, count the form's completed submissions again, the form
-     * locked, before one more is completed: the check made when the request came in is not enough
-     * when several respondents submit the last places at the same time. A job run by a queue worker,
-     * whose respondent was already told it was saved, is saved anyway; one run while the respondent
-     * waits (handle() called directly, dispatchSync or the sync queue) is refused.
+     * With a maximum number of submissions or options with a capacity, count again, the form locked,
+     * before saving: the checks made when the request came in are not enough when several
+     * respondents submit the last places at the same time. A job run by a queue worker, whose
+     * respondent was already told it was saved, is saved anyway; one run while the respondent waits
+     * (handle() called directly, dispatchSync or the sync queue) is refused.
      */
-    private function ensureBelowMaxSubmissions(int $limit): void
+    private function ensureWithinLimits(Form $limits, FormSubmission $submission, array $formData): void
     {
-        $completed = FormSubmission::query()
-            ->where('form_id', $this->form->id)
-            ->where('status', FormSubmission::STATUS_COMPLETED)
-            ->count();
+        $completing = $submission->status !== FormSubmission::STATUS_COMPLETED;
+        $over = null;
 
-        if ($completed >= $limit) {
-            if ($this->job !== null && !$this->job instanceof SyncJob) {
-                Log::warning('Queued submission saved over the form\'s maximum number of submissions', ['form_id' => $this->form->id]);
-
-                return;
+        if ($completing && $limits->max_submissions_count) {
+            $completed = FormSubmission::query()
+                ->where('form_id', $this->form->id)
+                ->where('status', FormSubmission::STATUS_COMPLETED)
+                ->count();
+            if ($completed >= $limits->max_submissions_count) {
+                $over = new MaxSubmissionsReachedException();
             }
-            throw new MaxSubmissionsReachedException();
         }
+
+        if ($over === null && FormOptionCapacity::formHasCapacity($limits)) {
+            // An edit keeps the places its completed submission already has
+            $had = $completing ? [] : ($submission->data ?? []);
+            $full = FormOptionCapacity::fullAnswers($limits, $formData, $had, $submission->exists ? $submission->id : null);
+            if ($full !== []) {
+                $over = ValidationException::withMessages(collect($full)->map(
+                    fn (array $names) => array_map(fn ($name) => "“{$name}” is no longer available.", $names)
+                )->all());
+            }
+        }
+
+        if ($over === null) {
+            return;
+        }
+        if ($this->job !== null && !$this->job instanceof SyncJob) {
+            Log::warning('Queued submission saved over a limit of its form', ['form_id' => $this->form->id]);
+
+            return;
+        }
+        throw $over;
     }
 
     /**
