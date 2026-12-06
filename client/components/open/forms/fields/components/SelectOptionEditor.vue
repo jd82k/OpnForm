@@ -99,6 +99,29 @@
                   />
                 </div>
 
+                <!-- Places: how many completed submissions may choose the option -->
+                <div
+                  v-if="limitPlaces"
+                  class="shrink-0 flex items-center gap-1"
+                >
+                  <span
+                    v-if="Number.isInteger(option.taken)"
+                    class="text-xs text-neutral-400 whitespace-nowrap"
+                    :title="`${option.taken} completed submission(s) chose it`"
+                  >{{ option.taken }} /</span>
+                  <TextInput
+                    :model-value="option.capacity ?? ''"
+                    :name="`option_${index}_capacity`"
+                    native-type="number"
+                    :min="0"
+                    wrapper-class="mb-0 w-20"
+                    size="xs"
+                    placeholder="No limit"
+                    :accessible-label="`Places for ${option.name}`"
+                    @update:model-value="updateOptionCapacity(index, $event)"
+                  />
+                </div>
+
                 <!-- Exclusive, such as "None of the above" (multi-select only) -->
                 <UButton
                   v-if="field.type === 'multi_select'"
@@ -128,6 +151,15 @@
           </VueDraggable>
         </div>
 
+        <p
+          v-for="warning in renameWarnings"
+          :key="warning"
+          class="text-xs text-amber-700 dark:text-amber-400"
+          data-testid="capacity-rename-warning"
+        >
+          {{ warning }}
+        </p>
+
         <!-- Add option button -->
         <UButton
           icon="i-heroicons-plus"
@@ -139,6 +171,53 @@
           class="mt-2"
           @click="addOption"
         />
+      </div>
+
+      <!-- Places per option -->
+      <div class="space-y-3">
+        <toggle-switch-input
+          :model-value="limitPlaces"
+          name="limit_places"
+          label="Limit places per option"
+          help="Each option takes as many completed submissions as you set, then it is full"
+          @update:model-value="onLimitPlacesChange"
+        />
+        <template v-if="limitPlaces">
+          <OptionSelectorInput
+            :model-value="field.capacity_full_state || 'closed'"
+            name="capacity_full_state"
+            seamless
+            :options="[
+              { name: 'closed', label: 'Greyed out' },
+              { name: 'hidden', label: 'Hidden' }
+            ]"
+            label="A full option is"
+            @update:model-value="field.capacity_full_state = $event === 'hidden' ? 'hidden' : null"
+          />
+          <text-input
+            v-if="field.capacity_full_state !== 'hidden'"
+            name="capacity_full_note"
+            :form="field"
+            label="Note next to a full option"
+            placeholder="Full"
+            :max-char-limit="255"
+          />
+          <toggle-switch-input
+            :form="field"
+            name="capacity_show_remaining"
+            label="Show places left"
+          />
+          <text-input
+            v-if="field.capacity_show_remaining"
+            name="capacity_remaining_text"
+            :form="field"
+            label="Places left text"
+            placeholder="Places left: {count}"
+            help="{count} stands for the number of places left"
+            :max-char-limit="255"
+          />
+          <InputHelp help="Only completed submissions count, and deleting one frees its place. A full option stays greyed out or hidden whatever its logic rule says. Your team can still choose it when editing a submission. Save the form to test changes." />
+        </template>
       </div>
 
       <!-- Additional Options -->
@@ -288,6 +367,57 @@ function updateOptionName(index, value) {
   }
   options.value = newOptions
 }
+
+// Places per option (see option-states.js): shown while any option has a capacity or once turned on
+const limitPlacesOn = ref(false)
+const limitPlaces = computed(() => limitPlacesOn.value || options.value.some(option => Number.isInteger(option.capacity)))
+
+function onLimitPlacesChange(value) {
+  limitPlacesOn.value = value
+  if (value) return
+  options.value = options.value.map(option => withCapacity(option, null))
+  for (const key of ['capacity_full_state', 'capacity_full_note', 'capacity_show_remaining', 'capacity_remaining_text']) {
+    delete props.field[key]
+  }
+}
+
+// The option with the capacity given (null for none), and the preview's full and places left
+// worked out again from the submissions the form was loaded with
+function withCapacity(option, capacity) {
+  const updated = { ...option }
+  delete updated.capacity
+  delete updated.full
+  delete updated.remaining
+  if (capacity === null) return updated
+  updated.capacity = capacity
+  if (Number.isInteger(option.taken)) {
+    updated.full = option.taken >= capacity
+    if (props.field.capacity_show_remaining) updated.remaining = Math.max(0, capacity - option.taken)
+  }
+  return updated
+}
+
+function updateOptionCapacity(index, value) {
+  // Stays on while the box is emptied to type another number
+  limitPlacesOn.value = true
+  const newOptions = [...options.value]
+  const number = value === '' || value === null || value === undefined ? null : Number(value)
+  newOptions[index] = withCapacity(newOptions[index], Number.isInteger(number) && number >= 0 ? number : null)
+  options.value = newOptions
+}
+
+// Submissions store an option's name: renaming an option with a capacity leaves the submissions
+// that chose the old name out of its count
+let savedOptions = new Map()
+watch(() => props.field.id, () => {
+  savedOptions = new Map((props.field[props.field.type]?.options || []).map(option => [option.id, { name: option.name, taken: option.taken }]))
+  limitPlacesOn.value = (props.field[props.field.type]?.options || []).some(option => Number.isInteger(option.capacity))
+}, { immediate: true })
+const renameWarnings = computed(() => options.value
+  .filter(option => Number.isInteger(option.capacity))
+  .map(option => ({ option, saved: savedOptions.get(option.id) }))
+  .filter(({ option, saved }) => saved && saved.name !== option.name && saved.taken > 0)
+  .map(({ option, saved }) => `${saved.taken} submission(s) chose “${saved.name}”: once renamed to “${option.name}”, they no longer count toward its places.`))
 
 function toggleOptionExclusive(index) {
   const newOptions = [...options.value]

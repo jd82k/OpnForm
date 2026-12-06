@@ -58,7 +58,9 @@
             "create": "بنائیں",
             "other": "دیگر",
             "optionNoLongerAvailable": "“{option}” اب دستیاب نہیں ہے۔",
-            "noOptionsAvailableNow": "اس وقت کوئی آپشن دستیاب نہیں۔"
+            "noOptionsAvailableNow": "اس وقت کوئی آپشن دستیاب نہیں۔",
+            "optionFull": "بھر گیا",
+            "placesLeft": "باقی جگہیں: {count}"
         },
         "fileInput": {
             "cancelUpload": "اپ لوڈ منسوخ کریں",

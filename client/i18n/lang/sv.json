@@ -58,7 +58,9 @@
             "create": "Skapa",
             "other": "Annat",
             "optionNoLongerAvailable": "Alternativet ”{option}” är inte längre tillgängligt.",
-            "noOptionsAvailableNow": "Det finns inga tillgängliga alternativ just nu."
+            "noOptionsAvailableNow": "Det finns inga tillgängliga alternativ just nu.",
+            "optionFull": "Fullt",
+            "placesLeft": "Platser kvar: {count}"
         },
         "fileInput": {
             "cancelUpload": "Avbryt uppladdning",

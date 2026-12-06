@@ -58,7 +58,9 @@
             "create": "సృష్టించండి",
             "other": "ఇతర",
             "optionNoLongerAvailable": "“{option}” ఇకపై అందుబాటులో లేదు.",
-            "noOptionsAvailableNow": "ప్రస్తుతం ఎంపికలు ఏవీ అందుబాటులో లేవు."
+            "noOptionsAvailableNow": "ప్రస్తుతం ఎంపికలు ఏవీ అందుబాటులో లేవు.",
+            "optionFull": "నిండింది",
+            "placesLeft": "మిగిలిన స్థానాలు: {count}"
         },
         "fileInput": {
             "cancelUpload": "అప్‌లోడ్‌ను రద్దు చేయండి",

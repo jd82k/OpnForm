@@ -58,7 +58,9 @@
             "create": "创建",
             "other": "其他",
             "optionNoLongerAvailable": "“{option}”已不可选。",
-            "noOptionsAvailableNow": "目前没有可选的选项。"
+            "noOptionsAvailableNow": "目前没有可选的选项。",
+            "optionFull": "已满",
+            "placesLeft": "剩余名额：{count}"
         },
         "fileInput": {
             "cancelUpload": "取消上传",

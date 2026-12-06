@@ -58,15 +58,20 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
   const formDataRef = computed(() => form.data())
   const submissionAttribution = useSubmissionAttribution()
 
+  // The answers of the completed submission being edited: they keep the places of options with a
+  // capacity (see option-states.js)
+  const heldAnswers = ref({})
+
   // Centralized field state (single instance per manager)
   const fieldState = useFieldState(
     formDataRef,
     computed(() => config.value),
-    computed(() => strategy.value)
+    computed(() => strategy.value),
+    heldAnswers
   )
 
   // Takes away choices of options that cannot be chosen now (see option-states.js)
-  const optionAnswers = useOptionAnswers(config, form, formDataRef, strategy, () => state.isProcessing)
+  const optionAnswers = useOptionAnswers(config, form, formDataRef, strategy, () => state.isProcessing, heldAnswers)
 
   // Instantiate pending submission service (handles localStorage saving)
   const pendingSubmissionService = usePendingSubmission(config, formDataRef)
@@ -81,7 +86,7 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
 
   // --- Instantiate Other Composables (Services) ---
   const timer = useFormTimer(pendingSubmissionService)
-  const initialization = useFormInitialization(config, form, pendingSubmissionService)
+  const initialization = useFormInitialization(config, form, pendingSubmissionService, heldAnswers)
   // Structure adapter (hot-swappable)
   const structure = shallowRef(null)
 
@@ -470,6 +475,7 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
     countedAnswers: fieldState.countedAnswers, // Answers to fields logic does not hide, for mentions
     optionStates: fieldState.optionStatesById, // Select options' states, by field id (see option-states.js)
     optionNotices: optionAnswers.notices, // Options taken away from the respondent's answers, by field id
+    heldAnswers, // The answers of the completed submission being edited, which keep their places
     computedValues: fieldState.computedValues, // Computed variables' values from the answers that count
     payment,        // Expose payment service
 

@@ -58,7 +58,9 @@
             "create": "Létrehozás",
             "other": "Egyéb",
             "optionNoLongerAvailable": "„{option}” már nem érhető el.",
-            "noOptionsAvailableNow": "Jelenleg nincs elérhető lehetőség."
+            "noOptionsAvailableNow": "Jelenleg nincs elérhető lehetőség.",
+            "optionFull": "Betelt",
+            "placesLeft": "Szabad helyek: {count}"
         },
         "fileInput": {
             "cancelUpload": "Feltöltés megszakítása",

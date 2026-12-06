@@ -36,7 +36,9 @@
             "create": "Créer",
             "other": "Autre",
             "optionNoLongerAvailable": "« {option} » n’est plus disponible.",
-            "noOptionsAvailableNow": "Aucune option n’est disponible pour le moment."
+            "noOptionsAvailableNow": "Aucune option n’est disponible pour le moment.",
+            "optionFull": "Complet",
+            "placesLeft": "Places restantes : {count}"
         },
         "dateInput": {
             "select": "Choisir une date",
