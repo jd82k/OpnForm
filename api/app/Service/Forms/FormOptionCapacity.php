@@ -39,7 +39,7 @@ class FormOptionCapacity
     {
         // The id goes into a JSON path when counting, so only the usual characters of field ids
         if (!is_array($property) || !in_array($property['type'] ?? null, ['select', 'multi_select'], true)
-            || !is_string($property['id'] ?? null) || !preg_match('/^[A-Za-z0-9_-]+$/', $property['id'])) {
+            || !is_string($property['id'] ?? null) || !self::isFieldId($property['id'])) {
             return false;
         }
         foreach (FormOptionStates::options($property) as $option) {
@@ -49,6 +49,15 @@ class FormOptionCapacity
         }
 
         return false;
+    }
+
+    /**
+     * Whether the field id can go into a JSON path when counting: only the usual characters of field
+     * ids, and not only digits, which PostgreSQL's path would take for an array index.
+     */
+    public static function isFieldId(string $id): bool
+    {
+        return (bool) preg_match('/^(?!-?\d+$)[A-Za-z0-9_-]+$/', $id);
     }
 
     public static function formHasCapacity(Form $form): bool
@@ -160,24 +169,8 @@ class FormOptionCapacity
             if (!self::hasCapacity($property)) {
                 continue;
             }
-            $limited = [];
-            foreach (FormOptionStates::options($property) as $option) {
-                if (self::capacity($option) !== null && self::isName($option['name'] ?? null)) {
-                    $limited[(string) $option['name']] = self::capacity($option);
-                }
-            }
-            $asOption = function (string $answer) use ($limited, $property): string {
-                if (array_key_exists($answer, $limited) || !FormOptionStates::allowsOther($property)) {
-                    return $answer;
-                }
-                foreach (array_keys($limited) as $name) {
-                    if (mb_strtolower($name) === mb_strtolower($answer)) {
-                        return $name;
-                    }
-                }
-
-                return $answer;
-            };
+            $limited = self::limited($property);
+            $asOption = fn (string $answer): string => self::asOption($property, $limited, $answer);
             $fieldId = $property['id'];
             $new = array_diff(
                 array_map($asOption, self::answers($data[$fieldId] ?? null)),
@@ -193,6 +186,58 @@ class FormOptionCapacity
         return $full;
     }
 
+    /**
+     * The answers with each of the respondent's own (Other) that is a limited option's name, in other
+     * letter case or with spaces around it, replaced by that name, so that it counts for the option.
+     */
+    public static function withOptionNames(Form $form, array $data): array
+    {
+        foreach ($form->properties ?? [] as $property) {
+            $fieldId = $property['id'] ?? null;
+            if (!self::hasCapacity($property) || !FormOptionStates::allowsOther($property) || !array_key_exists($fieldId, $data)) {
+                continue;
+            }
+            $limited = self::limited($property);
+            $value = $data[$fieldId];
+            if (is_string($value)) {
+                $data[$fieldId] = self::asOption($property, $limited, $value);
+            } elseif (is_array($value)) {
+                $data[$fieldId] = array_map(fn ($answer) => is_string($answer) ? self::asOption($property, $limited, $answer) : $answer, $value);
+            }
+        }
+
+        return $data;
+    }
+
+    /** The field's options with a capacity: capacity by name. */
+    private static function limited(array $property): array
+    {
+        $limited = [];
+        foreach (FormOptionStates::options($property) as $option) {
+            if (self::capacity($option) !== null && self::isName($option['name'] ?? null)) {
+                $limited[(string) $option['name']] = self::capacity($option);
+            }
+        }
+
+        return $limited;
+    }
+
+    /** The limited option an answer of the respondent's own names, ignoring letter case and spaces around it. */
+    private static function asOption(array $property, array $limited, string $answer): string
+    {
+        if (array_key_exists($answer, $limited) || !FormOptionStates::allowsOther($property)) {
+            return $answer;
+        }
+        $folded = mb_strtolower(trim($answer));
+        foreach (array_keys($limited) as $name) {
+            if (mb_strtolower(trim($name)) === $folded) {
+                return $name;
+            }
+        }
+
+        return $answer;
+    }
+
     /** The fields without the counts serve() adds, as when they are stored or copied into a template. */
     public static function withoutCounts(array $properties): array
     {
@@ -200,17 +245,20 @@ class FormOptionCapacity
             if (!is_array($property)) {
                 continue;
             }
-            foreach ([($property['type'] ?? '') . '.options', 'options'] as $path) {
-                $options = data_get($property, $path);
-                if (is_array($options)) {
-                    data_set($property, $path, array_map(function ($option) {
-                        if (is_array($option)) {
-                            unset($option['full'], $option['remaining'], $option['taken']);
-                        }
-
-                        return $option;
-                    }, $options));
+            $strip = fn ($options) => array_map(function ($option) {
+                if (is_array($option)) {
+                    unset($option['full'], $option['remaining'], $option['taken']);
                 }
+
+                return $option;
+            }, $options);
+            $type = $property['type'] ?? null;
+            // Read by key, not as a dotted path: the structure of a template is not checked
+            if (in_array($type, ['select', 'multi_select'], true) && is_array($property[$type]['options'] ?? null)) {
+                $property[$type]['options'] = $strip($property[$type]['options']);
+            }
+            if (is_array($property['options'] ?? null)) {
+                $property['options'] = $strip($property['options']);
             }
         }
 

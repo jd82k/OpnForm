@@ -2,6 +2,9 @@
 
 namespace App\Rules\PropertyValidators;
 
+use App\Service\Forms\FormOptionCapacity;
+use App\Service\Forms\FormOptionStates;
+
 /**
  * Validates select and multi-select options including image support.
  * Ensures options have required fields and validates images based on display mode.
@@ -96,6 +99,11 @@ class SelectOptionsPropertyValidator implements PropertyValidatorInterface
             if ($text !== null && (!is_string($text) || mb_strlen($text) > 255)) {
                 $errors[$key] = 'This text must be at most 255 characters.';
             }
+        }
+        $limited = collect(FormOptionStates::options($property))
+            ->contains(fn ($option) => FormOptionCapacity::capacity($option) !== null);
+        if ($limited && (!is_string($property['id'] ?? null) || !FormOptionCapacity::isFieldId($property['id']))) {
+            $errors['id'] = 'Options can have places only on a field whose id has letters, digits, - or _, and is not only digits.';
         }
         $show = $property['capacity_show_remaining'] ?? null;
         if ($show !== null && !is_bool($show)) {
