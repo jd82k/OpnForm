@@ -25,7 +25,7 @@ class LicenseService
     {
         $licenseKey = $this->getLicenseKey();
         if (!$licenseKey) {
-            return LicenseCheckResult::invalid();
+            return config('opnform.unlock_self_hosted') ? self::unlockedResult() : LicenseCheckResult::invalid();
         }
 
         $cached = Cache::get(self::CACHE_KEY);
@@ -34,6 +34,19 @@ class LicenseService
         }
 
         return $this->refreshInstalledLicense($licenseKey);
+    }
+
+    /**
+     * Without a license key, this build unlocks the licensed self-hosted features itself, the
+     * code of which is under the AGPL. Single sign-on stays locked: its code, in app/Enterprise,
+     * is under the OpnForm Enterprise license, which needs a paid license in production.
+     */
+    public static function unlockedResult(): LicenseCheckResult
+    {
+        $features = array_fill_keys(array_keys(config('plans.self_hosted_features', [])), true);
+        unset($features['sso']);
+
+        return new LicenseCheckResult(status: 'active', features: $features, lastChecked: now());
     }
 
     /**
