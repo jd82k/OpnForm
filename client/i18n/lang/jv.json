@@ -60,7 +60,9 @@
             "create": "Gawe",
             "other": "Liyane",
             "optionNoLongerAvailable": "“{option}” wis ora cumawis.",
-            "noOptionsAvailableNow": "Saiki ora ana pilihan sing cumawis."
+            "noOptionsAvailableNow": "Saiki ora ana pilihan sing cumawis.",
+            "optionFull": "Kebak",
+            "placesLeft": "Papan sing isih ana: {count}"
         },
         "fileInput": {
             "cancelUpload": "Batalake unggahan",

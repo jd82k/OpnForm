@@ -60,7 +60,9 @@
       "create": "Створити",
       "other": "Інше",
       "optionNoLongerAvailable": "Варіант «{option}» більше недоступний.",
-      "noOptionsAvailableNow": "Зараз немає доступних варіантів."
+      "noOptionsAvailableNow": "Зараз немає доступних варіантів.",
+      "optionFull": "Місць немає",
+      "placesLeft": "Залишилось місць: {count}"
     },
     "fileInput": {
       "cancelUpload": "Скасувати завантаження",

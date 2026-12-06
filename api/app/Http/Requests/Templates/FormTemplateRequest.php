@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Templates;
 
+use App\Service\Forms\FormOptionCapacity;
 use App\Models\Template;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -116,6 +117,10 @@ class FormTemplateRequest extends FormRequest
     {
         foreach (self::IGNORED_KEYS as $key) {
             unset($structure[$key]);
+        }
+        // The team's view of a form shows how many chose each limited option: not for a template
+        if (is_array($structure['properties'] ?? null)) {
+            $structure['properties'] = FormOptionCapacity::withoutCounts($structure['properties']);
         }
 
         return $structure;

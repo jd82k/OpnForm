@@ -60,7 +60,9 @@
             "create": "உருவாக்கு",
             "other": "மற்றவை",
             "optionNoLongerAvailable": "“{option}” இனி கிடைக்காது.",
-            "noOptionsAvailableNow": "தற்போது விருப்பங்கள் எதுவும் கிடைக்கவில்லை."
+            "noOptionsAvailableNow": "தற்போது விருப்பங்கள் எதுவும் கிடைக்கவில்லை.",
+            "optionFull": "நிரம்பியது",
+            "placesLeft": "மீதமுள்ள இடங்கள்: {count}"
         },
         "fileInput": {
             "cancelUpload": "பதிவேற்றத்தை ரத்துசெய்",

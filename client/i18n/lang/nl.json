@@ -60,7 +60,9 @@
             "create": "Aanmaken",
             "other": "Anders",
             "optionNoLongerAvailable": "‘{option}’ is niet meer beschikbaar.",
-            "noOptionsAvailableNow": "Er zijn momenteel geen opties beschikbaar."
+            "noOptionsAvailableNow": "Er zijn momenteel geen opties beschikbaar.",
+            "optionFull": "Vol",
+            "placesLeft": "Plaatsen over: {count}"
         },
         "fileInput": {
             "cancelUpload": "Upload annuleren",

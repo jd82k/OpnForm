@@ -60,7 +60,9 @@
             "create": "Crear",
             "other": "Altres",
             "optionNoLongerAvailable": "«{option}» ja no està disponible.",
-            "noOptionsAvailableNow": "Ara mateix no hi ha cap opció disponible."
+            "noOptionsAvailableNow": "Ara mateix no hi ha cap opció disponible.",
+            "optionFull": "Complet",
+            "placesLeft": "Places disponibles: {count}"
         },
         "fileInput": {
             "cancelUpload": "Cancel·la la càrrega",

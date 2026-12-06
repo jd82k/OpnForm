@@ -7,7 +7,7 @@ import { createError } from '#app'
  * @fileoverview Composable for initializing form data, with complete handling of 
  * form state persistence, URL parameters, and default values.
  */
-export function useFormInitialization(formConfig, form, pendingSubmission) {
+export function useFormInitialization(formConfig, form, pendingSubmission, heldAnswers = null) {
 
   /**
      * Main method to initialize the form data.
@@ -32,6 +32,7 @@ export function useFormInitialization(formConfig, form, pendingSubmission) {
     // 1. Reset form state
     form.reset()
     form.errors.clear()
+    if (heldAnswers) heldAnswers.value = {}
     
     // 2. Try loading from submission ID
     if (options.submissionId) {
@@ -263,6 +264,10 @@ export function useFormInitialization(formConfig, form, pendingSubmission) {
     return formsApi.submissions.get(slug, submissionIdValue)
       .then(submissionData => {
         if (submissionData.data) {
+          // A completed submission keeps the places its options have (see option-states.js)
+          if (heldAnswers) {
+            heldAnswers.value = submissionData.status === 'partial' ? {} : { ...submissionData.data }
+          }
           resetAndFill({
             ...submissionData.data, 
             submission_id: submissionIdValue

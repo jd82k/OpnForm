@@ -16,8 +16,9 @@ import { evaluateComputedVariables } from '~/composables/components/useParseMent
  * @param {Ref} formDataRef - The answers, by field id
  * @param {Ref} strategyRef - The form mode's strategy
  * @param {Function} isBusy - Whether the answers are being loaded, so not to be settled yet
+ * @param {Ref} heldRef - The answers of the completed submission being edited, which keep their places
  */
-export function useOptionAnswers(configRef, form, formDataRef, strategyRef, isBusy) {
+export function useOptionAnswers(configRef, form, formDataRef, strategyRef, isBusy, heldRef = null) {
   // The names of the options taken away from the respondent's answers, by field id
   const notices = ref({})
   // The value each field was left with, to tell when the respondent changes it
@@ -28,7 +29,7 @@ export function useOptionAnswers(configRef, form, formDataRef, strategyRef, isBu
     const config = toValue(configRef) || {}
     const withComputedValues = data => ({ ...data, ...evaluateComputedVariables(config, data) })
     try {
-      return settleOptionAnswers(config.properties || [], toValue(formDataRef) || {}, withComputedValues)
+      return settleOptionAnswers(config.properties || [], toValue(formDataRef) || {}, withComputedValues, toValue(heldRef) || {})
     } catch {
       return null
     }

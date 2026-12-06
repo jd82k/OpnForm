@@ -60,7 +60,9 @@
             "create": "Tạo",
             "other": "Khác",
             "optionNoLongerAvailable": "“{option}” không còn khả dụng.",
-            "noOptionsAvailableNow": "Hiện không có tùy chọn nào khả dụng."
+            "noOptionsAvailableNow": "Hiện không có tùy chọn nào khả dụng.",
+            "optionFull": "Đã đầy",
+            "placesLeft": "Còn lại: {count} chỗ"
         },
         "fileInput": {
             "cancelUpload": "Hủy tải lên",

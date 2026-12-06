@@ -18,9 +18,9 @@ class FormSubmissionProcessor
             return true;
         }
 
-        // With a maximum number of submissions, the limit is checked again while storing: a
-        // respondent over it must be told now, not have a queued job fail later
-        if ($form->max_submissions_count) {
+        // With a maximum number of submissions or option capacities, the limits are checked again
+        // while storing: a respondent over one must be told now, not have a queued job fail later
+        if ($form->max_submissions_count || FormOptionCapacity::formHasCapacity($form)) {
             return true;
         }
 

@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Http\Middleware\Form\ProtectedForm;
 use App\Service\Branding\BrandingPolicy;
+use App\Service\Forms\FormOptionCapacity;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Auth;
 use App\Models\User as UserModel;
@@ -86,6 +87,11 @@ class FormResource extends JsonResource
         }
 
         $data['no_branding'] = app(BrandingPolicy::class)->canRemoveFormBranding($this->resource);
+
+        // Options with a capacity: whether each is full, and its places left when shown
+        if (is_array($data['properties'] ?? null) && FormOptionCapacity::formHasCapacity($this->resource)) {
+            $data['properties'] = FormOptionCapacity::serve($this->resource, $data['properties'], $userIsFormOwner);
+        }
 
         return $data;
     }

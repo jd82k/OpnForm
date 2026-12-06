@@ -259,6 +259,9 @@ class FormDataNormalizer
             return $property;
         }
 
+        // Counts the API adds when serving a form with option capacities
+        $property = FormOptionCapacity::withoutCounts([$property])[0];
+
         $validDisplayModes = ['text_only', 'text_and_image', 'image_only'];
         if (! in_array($property['option_display_mode'] ?? 'text_only', $validDisplayModes, true)) {
             $property['option_display_mode'] = 'text_only';

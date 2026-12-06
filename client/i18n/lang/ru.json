@@ -60,7 +60,9 @@
             "create": "Создать",
             "other": "Другое",
             "optionNoLongerAvailable": "Вариант «{option}» больше недоступен.",
-            "noOptionsAvailableNow": "Сейчас нет доступных вариантов."
+            "noOptionsAvailableNow": "Сейчас нет доступных вариантов.",
+            "optionFull": "Мест нет",
+            "placesLeft": "Осталось мест: {count}"
         },
         "fileInput": {
             "cancelUpload": "Отменить загрузку",

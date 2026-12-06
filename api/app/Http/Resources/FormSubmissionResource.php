@@ -47,6 +47,9 @@ class FormSubmissionResource extends JsonResource
         return array_merge([
             'data' => $this->data,
             'completion_time' => $this->completion_time,
+            // Whether the respondent's own submission was completed: a completed one keeps the
+            // places it took in options with a capacity (FormOptionCapacity)
+            'status' => $this->status,
         ], ($this->publiclyAccessed) ? [] : $privateData);
     }
 
