@@ -40,6 +40,9 @@ export function createFormModeStrategy(mode) {
       disableFields: false,
       // The captcha guards respondents' submissions; the form's team editing or viewing one is signed in
       showCaptcha: true,
+      // When true, every option is shown and can be chosen, marked (Hidden) or (Closed) when it is,
+      // and no answer is taken away for it: for staff, who are not held to option rules
+      showAllOptions: false,
       // When true, UI should force classic presentation regardless of form config
       forceClassicPresentation: false
     },
@@ -91,6 +94,7 @@ export function createFormModeStrategy(mode) {
       
       strategy.display.showHiddenFields = true
       strategy.display.enableDisabledFields = true
+      strategy.display.showAllOptions = true
       strategy.display.showBranding = false
       strategy.display.forceClassicPresentation = true
       
@@ -102,6 +106,7 @@ export function createFormModeStrategy(mode) {
       // This ensures edit mode behaves like live mode for validation
       strategy.display.showHiddenFields = true
       strategy.display.showInternalFields = true
+      strategy.display.showAllOptions = true
       strategy.display.forceClassicPresentation = true
       strategy.display.showBranding = false
       strategy.display.showCaptcha = false
@@ -140,6 +145,7 @@ export function createFormModeStrategy(mode) {
       strategy.validation.validateOnSubmit = false
       strategy.validation.performActualSubmission = false
       strategy.display.disableFields = true
+      strategy.display.showAllOptions = true
       strategy.display.forceClassicPresentation = true
       strategy.display.showBranding = false
       strategy.display.showCaptcha = false
