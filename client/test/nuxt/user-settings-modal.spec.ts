@@ -96,7 +96,8 @@ describe('User settings instance administration', () => {
 
     const wrapper = mountModal()
 
-    expect(wrapper.find('[data-page-id="license"]').exists()).toBe(true)
+    // This build has no License page: it unlocks the licensed features itself
+    expect(wrapper.find('[data-page-id="license"]').exists()).toBe(false)
     expect(wrapper.find('[data-page-id="mcp"]').exists()).toBe(true)
   })
 

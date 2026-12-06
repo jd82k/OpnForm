@@ -371,13 +371,8 @@ useHead({
     class: getHtmlClass.value,
     lang: () => form.value?.language || 'en'
   },
-  titleTemplate: (titleChunk) => {
-    if (pageMeta.value.page_title) {
-      // Disable template if custom SEO title
-      return titleChunk
-    }
-    return titleChunk ? `${titleChunk} - OpnForm` : 'OpnForm'
-  },
+  // White label, unlocked with the rest: a form's tab shows its own title, without " - OpnForm"
+  titleTemplate: (titleChunk) => titleChunk || 'OpnForm',
   link: headLinks.value,
   meta: pageMeta.value.page_favicon ? [
     {
