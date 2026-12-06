@@ -246,6 +246,10 @@ class StoreFormSubmissionJob implements ShouldQueue
             $isNewSubmission = !$submission->exists;
 
             // The form's team (allowCompletedUpdate) may complete a submission over the limits.
+            if ($limits && FormOptionCapacity::formHasCapacity($limits)) {
+                // An answer of the respondent's own naming a limited option is saved as that option, so it counts
+                $formData = FormOptionCapacity::withOptionNames($limits, $formData);
+            }
             if ($limits && !$this->allowCompletedUpdate) {
                 $this->ensureWithinLimits($limits, $submission, $formData);
             }

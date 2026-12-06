@@ -139,6 +139,7 @@ it('rejects capacity settings that are not valid', function (array $field, strin
     'a negative capacity' => [classField([], ['capacity' => -1]), 'select.options.0.capacity'],
     'a capacity that is not a whole number' => [classField([], ['capacity' => 1.5]), 'select.options.0.capacity'],
     'an unknown full state' => [classField(['capacity_full_state' => 'gone']), 'capacity_full_state'],
+    'places on a field whose id is only digits' => [classField(['id' => '123']), 'id'],
 ]);
 
 it('stores a form with option capacities right away instead of queueing it', function () {
@@ -154,6 +155,16 @@ it('refuses a full option typed as Other in other letters', function () {
 
     $answer('saturday')->assertStatus(422)->assertJsonValidationErrors(['class' => '“Saturday” is no longer available.']);
     $answer('Saturday afternoon')->assertSuccessful();
+});
+
+it('saves an Other answer naming a limited option as that option, so it takes a place', function () {
+    $form = capacityForm($this, [classField(['allow_creation' => true], ['capacity' => 1])]);
+    $answer = fn ($class) => $this->postJson(route('forms.answer', $form->slug), $this->generateFormSubmissionData($form, ['class' => $class]));
+
+    $answer(' saturday ')->assertSuccessful();
+
+    expect($form->submissions()->first()->data['class'])->toBe('Saturday');
+    $answer('Saturday')->assertStatus(422);
 });
 
 it('does not serve the capacity of options kept at the field\'s root', function () {
@@ -175,6 +186,8 @@ it('leaves the counts out of what is stored or copied into a template', function
         ['id' => 'b', 'type' => 'multi_select', 'options' => [['name' => 'Y', 'taken' => 2]]],
     ];
 
+    expect(\App\Service\Forms\FormOptionCapacity::withoutCounts([['id' => 'c', 'type' => ['select'], 'options' => 'x'], ['id' => 'd', 'type' => '*', 'x' => ['y' => 1]]]))
+        ->toBe([['id' => 'c', 'type' => ['select'], 'options' => 'x'], ['id' => 'd', 'type' => '*', 'x' => ['y' => 1]]]);
     expect(\App\Service\Forms\FormOptionCapacity::withoutCounts($properties))->toBe([
         ['id' => 'a', 'type' => 'select', 'select' => ['options' => [['name' => 'X', 'capacity' => 1]]]],
         ['id' => 'b', 'type' => 'multi_select', 'options' => [['name' => 'Y']]],

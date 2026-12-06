@@ -361,10 +361,14 @@ function removeOption(index) {
 
 function updateOptionName(index, value) {
   const newOptions = [...options.value]
-  newOptions[index] = {
-    ...newOptions[index],
-    name: value
+  let option = { ...newOptions[index], name: value }
+  if (Number.isInteger(option.taken)) {
+    // The submissions counted chose the name the form was loaded with
+    const saved = savedOptions.get(option.id)
+    option.taken = saved && saved.name === value ? saved.taken : 0
+    if (Number.isInteger(option.capacity)) option = withCapacity(option, option.capacity)
   }
+  newOptions[index] = option
   options.value = newOptions
 }
 
@@ -396,6 +400,11 @@ function withCapacity(option, capacity) {
   }
   return updated
 }
+
+watch(() => props.field.capacity_show_remaining, () => {
+  if (!options.value.some(option => Number.isInteger(option.capacity))) return
+  options.value = options.value.map(option => Number.isInteger(option.capacity) ? withCapacity(option, option.capacity) : option)
+})
 
 function updateOptionCapacity(index, value) {
   // Stays on while the box is emptied to type another number
