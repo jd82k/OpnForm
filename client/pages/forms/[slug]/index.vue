@@ -62,6 +62,7 @@ import {
   handleTransparentMode,
   handleEmbeddedMode,
   focusOnFirstFormElement,
+  useEmbeddedHeight,
   useDarkMode
 } from '~/lib/forms/public-page'
 import { FormMode } from "~/lib/forms/FormModeStrategy.js"
@@ -79,6 +80,7 @@ const crisp = useCrisp()
 const appStore = useAppStore()
 const darkMode = useDarkMode()
 const isIframe = useIsIframe()
+useEmbeddedHeight()
 const slug = useRoute().params.slug
 const { t } = useI18n()
 const { performRedirect } = useSubdomainRedirect()
