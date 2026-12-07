@@ -139,7 +139,8 @@ watch(isAdminPreview, (isAdmin) => {
 
 const fieldState = computed(() => props.formManager?.fieldState)
 const shouldBeHidden = computed(() => fieldState.value?.getState?.(props.field)?.hidden ?? false)
-const isFieldHidden = computed(() => (props.field.internal && !showInternal.value) || (!showHidden.value && shouldBeHidden.value))
+const hiddenFromStaff = computed(() => fieldState.value?.getState?.(props.field)?.hiddenFromStaff ?? false)
+const isFieldHidden = computed(() => (props.field.internal && !showInternal.value) || (!showHidden.value && shouldBeHidden.value) || hiddenFromStaff.value)
 
 // Required/props now handled inside BlockRenderer
 /* noop */

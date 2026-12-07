@@ -305,9 +305,12 @@ const rawOptions = computed(() => {
   return field?.[field?.type]?.options ?? field?.options ?? []
 })
 const stateMark = state => (state === OPTION_HIDDEN ? ' (Hidden)' : (state === OPTION_CLOSED ? ' (Closed)' : ''))
-// Options with a capacity (see option-states.js): a full one is marked for staff and, for
-// respondents, closed with the field's note or hidden; the places left show when the field says so
+// Options with a capacity (see option-states.js): a full one is marked for staff, who may still
+// choose it, and, for respondents, closed with the field's note or hidden; the places left show
+// when the field says so
+const overCapacity = computed(() => strategy.value?.display?.overCapacity === true)
 const heldAnswerList = computed(() => (props.block ? heldAnswers(props.block, props.formManager?.heldAnswers?.value) : []))
+const fullNote = () => props.block?.capacity_full_note || t('forms.select.optionFull')
 function placesLeft(count) {
   const text = props.block?.capacity_remaining_text
   return text ? text.replaceAll('{count}', String(count)) : t('forms.select.placesLeft', { count })
@@ -328,10 +331,11 @@ const displayedOptions = computed(() => {
       const settings = raw.get(option.value)
       if (states?.[option.value] === OPTION_CLOSED) {
         const note = isFullFor(settings, heldAnswerList.value)
-          ? (props.block?.capacity_full_note || t('forms.select.optionFull'))
+          ? fullNote()
           : (settings?.closed_note || '')
         return { ...option, disabled: true, note }
       }
+      if (overCapacity.value && settings?.full === true) return { ...option, note: fullNote() }
       return Number.isInteger(settings?.remaining) && settings.full !== true
         ? { ...option, note: placesLeft(settings.remaining) }
         : option

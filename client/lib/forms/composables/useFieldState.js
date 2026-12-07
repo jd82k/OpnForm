@@ -1,6 +1,6 @@
 import { computed, toValue } from 'vue'
 import FormLogicPropertyResolver from '~/lib/forms/FormLogicPropertyResolver.js'
-import { fieldsHiddenByLogic } from '~/lib/forms/hidden-by-logic.js'
+import { carriesHiddenValue, fieldsHiddenByLogic } from '~/lib/forms/hidden-by-logic.js'
 import { evaluateComputedVariables } from '~/composables/components/useParseMention.js'
 import { fieldOptionStates, hasOptionStates, heldAnswers } from '~/lib/forms/option-states.js'
 
@@ -13,7 +13,9 @@ import { fieldOptionStates, hasOptionStates, heldAnswers } from '~/lib/forms/opt
  * for nothing (see fieldsHiddenByLogic), nor do they count in the computed variables' values.
  *
  * Unified state shape:
- * { hidden, required, disabled, effectiveDisabled, hiddenIndicator }
+ * { hidden, required, disabled, effectiveDisabled, hiddenIndicator, hiddenFromStaff }
+ * hiddenFromStaff: hidden by the form's logic from staff, who follow it (hideFieldsHiddenByLogic);
+ * the fields hidden to carry a value are still shown to them
  */
 export function useFieldState(formDataRef, formRef, strategyRef, heldRef = null) {
   // The answers that count, with the computed variables' values, and the fields logic hides
@@ -57,17 +59,19 @@ export function useFieldState(formDataRef, formRef, strategyRef, heldRef = null)
     }
   }
 
-  function withDerived(raw, strategy) {
+  function withDerived(raw, strategy, field) {
     const effectiveDisabled = strategy?.display?.disableFields === true
       ? true
       : (strategy?.display?.enableDisabledFields === true ? false : !!raw.disabled)
-    const hiddenIndicator = !!(strategy?.display?.showHiddenFields === true && raw.hidden)
+    const hiddenFromStaff = !!(strategy?.display?.hideFieldsHiddenByLogic === true && raw.hidden && !carriesHiddenValue(field))
+    const hiddenIndicator = !!(strategy?.display?.showHiddenFields === true && raw.hidden && !hiddenFromStaff)
     return {
       hidden: raw.hidden,
       required: raw.required,
       disabled: raw.disabled,
       effectiveDisabled,
-      hiddenIndicator
+      hiddenIndicator,
+      hiddenFromStaff
     }
   }
 
@@ -80,7 +84,7 @@ export function useFieldState(formDataRef, formRef, strategyRef, heldRef = null)
     for (const field of properties) {
       if (!field || !field.id) continue
       const raw = resolveRawState(field)
-      map.set(field.id, withDerived(raw, strategy))
+      map.set(field.id, withDerived(raw, strategy, field))
     }
     return map
   })
@@ -89,11 +93,13 @@ export function useFieldState(formDataRef, formRef, strategyRef, heldRef = null)
   // the answers that count (see option-states.js)
   const optionStatesById = computed(() => {
     const properties = toValue(formRef)?.properties || []
+    // Staff may go over capacity: every option keeps its place for them
+    const held = toValue(strategyRef)?.display?.overCapacity === true ? true : toValue(heldRef)
     const map = new Map()
     for (const field of properties) {
       if (!field?.id || !hasOptionStates(field)) continue
       try {
-        map.set(field.id, fieldOptionStates(field, answers.value.data, properties, heldAnswers(field, toValue(heldRef))))
+        map.set(field.id, fieldOptionStates(field, answers.value.data, properties, heldAnswers(field, held)))
       } catch {
         // A malformed rule leaves the options as they are
       }
@@ -108,7 +114,7 @@ export function useFieldState(formDataRef, formRef, strategyRef, heldRef = null)
     const strategy = toValue(strategyRef) || {}
     if (field?.id && statesById.value.has(field.id)) return statesById.value.get(field.id)
     const raw = resolveRawState(field)
-    return withDerived(raw, strategy)
+    return withDerived(raw, strategy, field)
   }
 
   return {

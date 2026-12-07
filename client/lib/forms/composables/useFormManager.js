@@ -172,8 +172,9 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
       }
 
       const source = await initializationPromise
-      // Choices from URL parameters and default values go without a notice
-      optionAnswers.settle(source !== 'new')
+      // Choices from URL parameters and default values go without a notice; from the stored answers
+      // of a submission staff edit (defaultData), with one
+      optionAnswers.settle(source !== 'new' || !!options.defaultData)
       if (!options.eagerStructure) {
         timer.reset()
         timer.start()

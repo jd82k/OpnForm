@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\Form\StoreFormSubmissionJob;
 use App\Models\Forms\FormSubmission;
 use Carbon\Carbon;
 
@@ -22,6 +23,19 @@ it('records when a submission is completed', function () {
     $this->getJson(route('open.forms.submissions.index', $form))
         ->assertSuccessful()
         ->assertJsonPath('data.0.data.completed_at', '2026-12-01 08:39:17');
+});
+
+it('records a queued submission as completed when it was sent, not when the queue handled it', function () {
+    $user = $this->actingAsUser();
+    $workspace = $this->createUserWorkspace($user);
+    $form = $this->createForm($user, $workspace);
+
+    Carbon::setTestNow('2026-12-01 08:39:17');
+    $job = new StoreFormSubmissionJob($form, $this->generateFormSubmissionData($form));
+    Carbon::setTestNow('2026-12-01 08:45:00');
+    $job->handle();
+
+    expect(FormSubmission::first()->completed_at->toDateTimeString())->toBe('2026-12-01 08:39:17');
 });
 
 it('records when a partial submission is completed, not when it was started', function () {

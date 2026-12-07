@@ -44,7 +44,7 @@ it('rejects an exclusive option chosen with other answers', function (array $ans
     'by its id' => [['nuts', 'none']],
 ]);
 
-it('lets staff save a submission whose stored answer combines an exclusive option with others', function () {
+it('holds staff to an exclusive option too', function () {
     $form = formWithExclusiveOption($this);
     $submission = new \App\Models\Forms\FormSubmission([
         'data' => ['allergies' => ['Nuts', 'None of the above']],
@@ -55,6 +55,10 @@ it('lets staff save a submission whose stored answer combines an exclusive optio
 
     $this->putJson(route('open.forms.submissions.update', ['form' => $form->id, 'submission_id' => $submission->id]), [
         'allergies' => ['Nuts', 'None of the above'],
+    ])->assertStatus(422)->assertJsonValidationErrors('allergies');
+
+    $this->putJson(route('open.forms.submissions.update', ['form' => $form->id, 'submission_id' => $submission->id]), [
+        'allergies' => ['None of the above'],
     ])->assertOk();
 });
 
