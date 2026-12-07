@@ -439,6 +439,11 @@ class StoreFormSubmissionJob implements ShouldQueue
             return FileUploadPathService::resolveSubmissionFileUrl($value, $this->form->id);
         }
 
+        // An answer already stored for this form, sent back as it is by an update.
+        if (FileUploadPathService::isStoredSubmissionFileName($this->form->id, $value)) {
+            return $value;
+        }
+
         $shouldSkip = $this->isSkipForUpload($value);
 
         if ($shouldSkip) {

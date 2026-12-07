@@ -117,6 +117,27 @@ class FileUploadPathService
     }
 
     /**
+     * Whether the value is the exact name of a file stored for the form's submissions, as a
+     * submission's answers keep it. Such a name is not always made again from itself: one with no
+     * Latin letters is stored as "_{uuid}.ext", which parses to the bare uuid.
+     */
+    public static function isStoredSubmissionFileName(int|string $formId, mixed $value): bool
+    {
+        // Stored names only hold the characters S3KeyCleaner keeps. Anything else (such as an
+        // uploaded file's original name with control characters) is not one, and would make the
+        // storage check throw.
+        if (!is_string($value) || !preg_match("/^[0-9a-zA-Z! _.*'()\\-]+$/", $value)) {
+            return false;
+        }
+
+        if (!StorageFileNameParser::parse($value)->uuid) {
+            return false;
+        }
+
+        return Storage::exists(self::getFileUploadPath($formId, $value));
+    }
+
+    /**
      * Generate the temporary file upload path
      *
      * @param string|null $fileName Optional filename to append

@@ -44,6 +44,9 @@ class StorageFile implements ValidationRule
         $fileNameParser = StorageFileNameParser::parse($value);
 
         // This is use when updating a record, and file uploads aren't changed.
+        if ($this->form && FileUploadPathService::isStoredSubmissionFileName($this->form->id, $value)) {
+            return true;
+        }
         if ($this->form) {
             if (Storage::exists(FileUploadPathService::getFileUploadPath($this->form->id, $fileNameParser->getMovedFileName()))) {
                 return true;
