@@ -23,6 +23,7 @@ use App\Listeners\Forms\FormIntegrationCreatedHandler;
 use App\Listeners\Forms\FormIntegrationsEventListener;
 use App\Listeners\Forms\NotifyFormSubmission;
 use App\Listeners\Forms\DeleteFormSubmissionFiles;
+use App\Listeners\Forms\DeleteRemovedFormSubmissionFiles;
 use App\Listeners\Forms\TrackFormSubmissionFiles;
 use App\Listeners\Forms\TrackOriginalFormSubmissionFiles;
 use App\Listeners\Forms\FormSpamCheckListener;
@@ -64,6 +65,7 @@ class EventServiceProvider extends ServiceProvider
             SendSubmissionWebhook::class,
         ],
         FormSubmissionSaved::class => [
+            DeleteRemovedFormSubmissionFiles::class,
             TrackFormSubmissionFiles::class,
             SendSubmissionWebhook::class,
         ],

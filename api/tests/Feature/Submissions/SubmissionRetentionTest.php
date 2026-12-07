@@ -319,7 +319,8 @@ it('deletes replaced files after their submission versions have rotated out', fu
         ->whereIn('path', [$oldFilePath, $currentFilePath])
         ->get();
 
-    expect($deletions)->toHaveCount(2);
+    // The previous file was already staged for deletion when it was replaced.
+    expect($deletions->pluck('path')->unique())->toHaveCount(2);
 
     $deletions->each(
         fn (FormSubmissionFileDeletion $deletion) =>

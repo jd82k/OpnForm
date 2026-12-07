@@ -18,7 +18,15 @@ class StageFormSubmissionFileDeletions
 
     public function execute(FormSubmission $submission): void
     {
-        foreach ($this->filePaths($submission) as $path) {
+        $this->stagePaths($this->filePaths($submission));
+    }
+
+    /**
+     * Deletes these stored files once the surrounding transaction commits.
+     */
+    public function stagePaths(array $paths): void
+    {
+        foreach ($paths as $path) {
             $deletion = FormSubmissionFileDeletion::create([
                 'path' => $path,
                 'next_attempt_at' => now(),
