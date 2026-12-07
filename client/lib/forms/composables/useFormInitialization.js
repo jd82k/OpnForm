@@ -30,9 +30,14 @@ export function useFormInitialization(formConfig, form, pendingSubmission, heldA
     const config = toValue(formConfig)
     
 
-    // 1. Reset form state
-    form.reset()
-    form.errors.clear()
+    // 1. Reset form state. Explicit default data (e.g. a submission opened again for editing)
+    // replaces the previous answers: restored, they would win over it in applyDefaultValues
+    if (options.defaultData) {
+      form.resetAndFill({})
+    } else {
+      form.reset()
+      form.errors.clear()
+    }
     if (heldAnswers) heldAnswers.value = {}
     
     // 2. Try loading from submission ID

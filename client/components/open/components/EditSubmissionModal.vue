@@ -23,8 +23,14 @@
       </div>
     </template>
     <template #body>
+      <div
+        v-if="loadingSubmission"
+        class="p-8"
+      >
+        <Loader class="h-6 w-6 mx-auto" />
+      </div>
       <OpenForm
-        v-if="form"
+        v-else-if="form"
         :form-manager="formManager"
         @submit="updateForm"
       >
@@ -47,6 +53,7 @@ import { FormMode } from "~/lib/forms/FormModeStrategy.js"
 import { useFormManager } from '~/lib/forms/composables/useFormManager'
 import { useFormSubmissions } from "~/composables/query/forms/useFormSubmissions"
 import { setLogicMoment, submissionMoment } from "~/lib/forms/current-time.js"
+import { formsApi } from "~/api/forms"
 
 // Provide form size context for OpenForm (same pattern as OpenCompleteForm)
 provide('formSize', ref('sm'))
@@ -82,19 +89,36 @@ const setupFormManager = () => {
 // Initialize form manager
 formManager = setupFormManager()
 
-watch(() => props.show, (newShow, wasShown) => {
+// The table's copy of the submission may be older than what is stored (a refetch, another
+// person or an integration may have changed it since), so edit the latest stored answers
+const loadingSubmission = ref(false)
+let opening = 0
+const latestAnswers = async () => {
+  try {
+    const record = await formsApi.submissions.fetch(props.form.id, props.submission.id)
+    if (record?.data) return record.data
+  } catch (error) {
+    console.error(error)
+  }
+  return props.submission
+}
+
+watch(() => props.show, async (newShow, wasShown) => {
   // Staff follow the form's logic as it was when the submission was made
   if (newShow) setLogicMoment(submissionMoment(props.submission))
   else if (wasShown) setLogicMoment(null)
-  if (newShow) {
-    nextTick(() => {
-      formManager.initialize({
-        skipPendingSubmission: true,
-        skipUrlParams: true,
-        defaultData: props.submission
-      })
-    })
-  }
+  if (!newShow || !props.submission) return
+  const current = ++opening
+  loadingSubmission.value = true
+  const answers = await latestAnswers()
+  if (current !== opening || !props.show) return
+  loadingSubmission.value = false
+  await nextTick()
+  formManager.initialize({
+    skipPendingSubmission: true,
+    skipUrlParams: true,
+    defaultData: answers
+  })
 }, { immediate: true })
 
 onBeforeUnmount(() => {
