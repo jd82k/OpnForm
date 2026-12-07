@@ -82,6 +82,12 @@ class StoreFormSubmissionJob implements ShouldQueue
      * a completed submission, when it was made (UpdateFormSubmissionRequest::momentOf).
      */
     public ?DateTimeInterface $logicMoment = null;
+
+    /**
+     * Whether a submission matching an existing one on the form's "update matching fields" updates
+     * it. A submission the team adds is always a new one.
+     */
+    public bool $matchExistingRecord = true;
     private ?array $formData = null;
     private ?int $completionTime = null;
     private bool $isPartial = false;
@@ -129,6 +135,8 @@ class StoreFormSubmissionJob implements ShouldQueue
             $event->submittedAt = $this->submittedAt;
             $event->completedAt = $this->completedAt;
             $event->isResubmission = $this->isResubmission;
+            // Its integrations decide their logic as at the moment it was made, as given by the team
+            $event->submissionMadeAt = $this->logicMoment;
             event($event);
         }
     }
@@ -188,7 +196,7 @@ class StoreFormSubmissionJob implements ShouldQueue
      */
     private function resolveRecordToUpdate(array $submissionData)
     {
-        if (!$this->form->workspace?->hasFeature(Feature::EDITABLE_SUBMISSIONS) || !isset($this->form->database_fields_update) || $this->submissionId) {
+        if (!$this->matchExistingRecord || !$this->form->workspace?->hasFeature(Feature::EDITABLE_SUBMISSIONS) || !isset($this->form->database_fields_update) || $this->submissionId) {
             return null;
         }
 

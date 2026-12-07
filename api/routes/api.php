@@ -273,6 +273,7 @@ Route::group(['middleware' => 'auth.multi'], function () {
                     ->name('file');
                 Route::delete('/{submission_id}', [FormSubmissionController::class, 'destroy'])->name('destroy');
                 Route::post('/multi', [FormSubmissionController::class, 'destroyMulti'])->name('destroy-multi');
+                Route::post('/', [FormSubmissionController::class, 'store'])->name('store');
             });
 
             // Form Admin tool
