@@ -6,6 +6,8 @@ let serverOffset = 0
 const receivedAt = new Map()
 // Bumped to have logic that depends on the current time decided again
 const tick = ref(0)
+// The moment logic is decided at instead of the current time, while staff edit a submission
+const logicMoment = ref(null)
 
 /**
  * Note when a form's server_time arrived in this browser. Call it as the response arrives.
@@ -29,12 +31,34 @@ export function setServerTime(serverTime) {
 }
 
 /**
- * The current time by the server's clock. Computed values that call it are computed again each time
- * refreshCurrentTime is called.
+ * The current time by the server's clock, or the moment set by setLogicMoment. Computed values that
+ * call it are computed again each time refreshCurrentTime or setLogicMoment is called.
  */
 export function currentTime() {
   void tick.value
+  if (logicMoment.value) return new Date(logicMoment.value.getTime())
   return new Date(Date.now() + serverOffset)
+}
+
+/**
+ * Decide the form's logic as at this moment instead of the current time, as the server does for
+ * staff editing a submission: when it was made (UpdateFormSubmissionRequest::momentOf in the API).
+ * @param {Date|null} moment - null to follow the current time again
+ */
+export function setLogicMoment(moment) {
+  logicMoment.value = moment instanceof Date && Number.isFinite(moment.getTime()) ? moment : null
+}
+
+/**
+ * The moment a submission was made, as the server decides its logic at when staff edit it: when it
+ * was completed (the API sends UTC times as "YYYY-MM-DD HH:MM:SS"); null for a draft.
+ */
+export function submissionMoment(submission) {
+  if (!submission || submission.status !== 'completed') return null
+  const time = submission.completed_at || submission.created_at
+  if (!time) return null
+  const moment = new Date(String(time).replace(' ', 'T') + 'Z')
+  return Number.isFinite(moment.getTime()) ? moment : null
 }
 
 export function refreshCurrentTime() {

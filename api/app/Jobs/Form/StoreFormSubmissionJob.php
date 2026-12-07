@@ -15,6 +15,7 @@ use App\Service\Forms\FormLogicPropertyResolver;
 use App\Service\Forms\FormOptionCapacity;
 use App\Service\Forms\SubmissionAttribution;
 use App\Service\Storage\StorageFileNameParser;
+use DateTimeInterface;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -75,6 +76,12 @@ class StoreFormSubmissionJob implements ShouldQueue
     private bool $wasCompleted = false;
 
     private ?float $submittedAt = null;
+
+    /**
+     * The moment the form's logic is decided at, when not the moment of this save: for staff editing
+     * a completed submission, when it was made (UpdateFormSubmissionRequest::momentOf).
+     */
+    public ?DateTimeInterface $logicMoment = null;
     private ?array $formData = null;
     private ?int $completionTime = null;
     private bool $isPartial = false;
@@ -325,9 +332,10 @@ class StoreFormSubmissionJob implements ShouldQueue
                 }
             }
 
-            // The moment it was first completed: editing a completed submission keeps it
+            // The moment it was first completed, as its logic was decided (not when a queued job
+            // runs): editing a completed submission keeps it
             if (!$this->isPartial && $submission->status !== FormSubmission::STATUS_COMPLETED) {
-                $submission->completed_at = now();
+                $submission->completed_at = $this->logicAt() ?? now();
             }
 
             $submission->data = $formData;
@@ -611,15 +619,22 @@ class StoreFormSubmissionJob implements ShouldQueue
      * sent and as at the moment the submission was made, as when validated. A partial submission
      * keeps every answer, as the respondent may still change theirs.
      */
+    private function logicAt(): ?DateTimeInterface
+    {
+        if ($this->logicMoment !== null) {
+            return $this->logicMoment;
+        }
+
+        return $this->submittedAt === null ? null : Carbon::createFromTimestampMs((int) round($this->submittedAt * 1000));
+    }
+
     private function fieldsHiddenByLogic(): array
     {
         if ($this->isPartial) {
             return [];
         }
 
-        $submittedAt = $this->submittedAt === null ? null : Carbon::createFromTimestampMs((int) round($this->submittedAt * 1000));
-
-        return FormLogicPropertyResolver::fieldsHiddenByLogic($this->submissionData, $this->form, $submittedAt);
+        return FormLogicPropertyResolver::fieldsHiddenByLogic($this->submissionData, $this->form, $this->logicAt());
     }
 
     /**
@@ -639,8 +654,7 @@ class StoreFormSubmissionJob implements ShouldQueue
 
         $stored = $submission->data ?? [];
         // At the same moment as this save, so that only a changed answer makes it hide a field
-        $submittedAt = $this->submittedAt === null ? null : Carbon::createFromTimestampMs((int) round($this->submittedAt * 1000));
-        $hiddenBefore = FormLogicPropertyResolver::fieldsHiddenByLogic($stored, $this->form, $submittedAt);
+        $hiddenBefore = FormLogicPropertyResolver::fieldsHiddenByLogic($stored, $this->form, $this->logicAt());
 
         return array_intersect_key($stored, array_flip(array_intersect($hiddenByLogic, $hiddenBefore)));
     }

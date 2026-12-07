@@ -112,6 +112,7 @@ class FormSubmissionController extends Controller
         $job = new StoreFormSubmissionJob($form, $submissionData);
         $job->allowCompletedUpdate = true;
         $job->editedByOwner = true;
+        $job->logicMoment = UpdateFormSubmissionRequest::momentOf($submission);
         $job->handle();
 
         $submission = $submission->fresh()->setRelation('form', $form);

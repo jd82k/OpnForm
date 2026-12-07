@@ -6,7 +6,8 @@ import { evaluateComputedVariables } from '~/composables/components/useParseMent
  * Takes away the choices that cannot be chosen now: options that are closed or hidden, and the
  * respondent's own answer while Other is (see option-states.js). It happens as soon as a choice
  * becomes unavailable, whatever made it so: another answer, the current time, a URL parameter, a
- * default value or a draft. Staff, who see every option, are not held to it.
+ * default value or a draft. Staff editing a submission are held to it too, but may go over an
+ * option's capacity; where every option is shown (prefilling, viewing), nothing is taken away.
  *
  * Choices taken away from answers the respondent gave, a draft's included, leave a notice under the
  * field until the respondent changes that answer; those from URL parameters and default values do not.
@@ -29,7 +30,8 @@ export function useOptionAnswers(configRef, form, formDataRef, strategyRef, isBu
     const config = toValue(configRef) || {}
     const withComputedValues = data => ({ ...data, ...evaluateComputedVariables(config, data) })
     try {
-      return settleOptionAnswers(config.properties || [], toValue(formDataRef) || {}, withComputedValues, toValue(heldRef) || {})
+      const held = toValue(strategyRef)?.display?.overCapacity === true ? true : (toValue(heldRef) || {})
+      return settleOptionAnswers(config.properties || [], toValue(formDataRef) || {}, withComputedValues, held)
     } catch {
       return null
     }

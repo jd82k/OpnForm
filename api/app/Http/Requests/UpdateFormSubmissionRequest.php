@@ -3,12 +3,14 @@
 namespace App\Http\Requests;
 
 use App\Models\Forms\FormSubmission;
+use DateTimeInterface;
 
 /**
  * Updating a submission changes only the answers sent: the others keep their stored values.
  * Only the sent answers are validated, with conditional logic evaluated on the stored answers
  * merged with the sent ones, so an answer left out cannot fail validation. No captcha is asked
- * for: the update comes from a signed-in member of the form's team, not from a respondent.
+ * for: the update comes from a signed-in member of the form's team, not from a respondent, who
+ * follows the form's logic as at the submission's moment (logicMoment).
  */
 class UpdateFormSubmissionRequest extends AnswerFormRequest
 {
@@ -86,6 +88,26 @@ class UpdateFormSubmissionRequest extends AnswerFormRequest
         }
 
         return $kept;
+    }
+
+    /**
+     * Staff follow the form's logic as it was when the submission was made, so that a time condition
+     * that has changed since, such as an early-bird option that has closed, is decided as it was for
+     * the respondent. A draft the update completes is made now.
+     */
+    protected function logicMoment(): ?DateTimeInterface
+    {
+        return self::momentOf($this->submission());
+    }
+
+    /** The moment a submission was made: when it was completed; null for a draft. */
+    public static function momentOf(FormSubmission $submission): ?DateTimeInterface
+    {
+        if ($submission->status !== FormSubmission::STATUS_COMPLETED) {
+            return null;
+        }
+
+        return $submission->completed_at ?? $submission->created_at;
     }
 
     protected function answersForLogic(): array

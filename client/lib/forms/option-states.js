@@ -12,7 +12,8 @@ import { fieldsHiddenByLogic } from './hidden-by-logic.js'
  * "full" on each limited option that has no place left. A full option is closed or hidden, as the
  * field's capacity_full_state says, whatever its rule says: of the two states the stricter counts,
  * so a rule can never open a full option again. A respondent editing their completed submission
- * keeps the places it has: its answers ("held") are not held to the capacity.
+ * keeps the places it has: its answers ("held") are not held to the capacity. Staff may go over
+ * any option's capacity: for them every option is held (held is true).
  */
 export const OPTION_AVAILABLE = 'available'
 export const OPTION_CLOSED = 'closed'
@@ -43,9 +44,12 @@ export function fullOptionState(field) {
   return field?.capacity_full_state === OPTION_HIDDEN ? OPTION_HIDDEN : OPTION_CLOSED
 }
 
-/** Whether the option is full and so closed or hidden, its places held by the answers aside. */
+/**
+ * Whether the option is full and so closed or hidden, its places held by the answers aside.
+ * @param {Array|true} held - The answers that keep their places, or true when every option does
+ */
 export function isFullFor(option, held = []) {
-  return option?.full === true && !held.includes(option.name)
+  return option?.full === true && held !== true && !held.includes(option.name)
 }
 
 export function defaultOptionState(option) {
@@ -85,7 +89,7 @@ export function hasOptionStates(field) {
 
 /**
  * The states of the field's options, by option name, and of its Other (null without Other).
- * @param {Array} held - The field's answers in the completed submission being edited, which keep their places
+ * @param {Array|true} held - The field's answers in the completed submission being edited, which keep their places; true for staff
  */
 export function fieldOptionStates(field, data, properties = [], held = []) {
   const options = {}
@@ -126,7 +130,7 @@ export function unavailableAnswers(field, value, states) {
  * @param {Array} properties - The form's fields
  * @param {Object} values - The answers, by field id
  * @param {Function} withComputedValues - Adds the computed variables' values to answers
- * @param {Object} held - The answers of the completed submission being edited, by field id, which keep their places
+ * @param {Object|true} held - The answers of the completed submission being edited, by field id, which keep their places; true for staff
  * @returns {{values: Object, removed: Object}} The answers left, and what was taken away, by field id
  */
 export function settleOptionAnswers(properties, values, withComputedValues = data => data, held = {}) {
@@ -160,7 +164,8 @@ export function settleOptionAnswers(properties, values, withComputedValues = dat
   return { values: current, removed }
 }
 
-/** The field's held answers (see fieldOptionStates), as a list. */
+/** The field's held answers (see fieldOptionStates), as a list; true when every option is held. */
 export function heldAnswers(field, held) {
+  if (held === true) return true
   return answerList(field, held?.[field.id])
 }

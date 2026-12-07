@@ -107,7 +107,7 @@ it('does not check the options of a field logic hides', function () {
     ]))->assertSuccessful();
 });
 
-it('holds a respondent editing their submission to the rules, but not staff', function () {
+it('holds a respondent editing their submission to the rules, and staff', function () {
     $form = formWithOptionLogic($this, [programField(), sizeField()]);
     $form->update(['editable_submissions' => true]);
     $submission = new FormSubmission(['data' => ['program' => 'Summer', 'size' => ['XXS']], 'status' => FormSubmission::STATUS_COMPLETED]);
@@ -123,7 +123,75 @@ it('holds a respondent editing their submission to the rules, but not staff', fu
     $this->putJson(route('open.forms.submissions.update', ['form' => $form->id, 'submission_id' => $submission->id]), [
         'program' => 'Summer',
         'size' => ['XL', 'XXS', 'Medium'],
+    ])->assertStatus(422)->assertJsonValidationErrors(['size' => 'This option is no longer available.']);
+
+    $this->putJson(route('open.forms.submissions.update', ['form' => $form->id, 'submission_id' => $submission->id]), [
+        'program' => 'Full season',
+        'size' => ['XL', 'Medium'],
     ])->assertOk();
+});
+
+function earlyBirdField(): array
+{
+    return [
+        'id' => 'fee', 'name' => 'Fee', 'type' => 'select',
+        'select' => ['options' => [
+            ['id' => 'early', 'name' => 'Early bird', 'logic' => [
+                'conditions' => optionCondition('current_date_time', 'current_date_time', 'on_or_after', '2026-03-01T00:00:00-08:00'),
+                'actions' => ['close-option'],
+            ]],
+            ['id' => 'regular', 'name' => 'Regular'],
+        ]],
+    ];
+}
+
+function submissionMadeAt($form, string $completedAt, array $data): FormSubmission
+{
+    $submission = new FormSubmission(['data' => $data, 'status' => FormSubmission::STATUS_COMPLETED]);
+    $submission->form_id = $form->id;
+    $submission->completed_at = Carbon::parse($completedAt);
+    $submission->save();
+
+    return $submission;
+}
+
+it('decides time conditions for staff as at the moment the submission was made', function () {
+    $form = formWithOptionLogic($this, [earlyBirdField()]);
+    $before = submissionMadeAt($form, '2026-02-20T12:00:00Z', ['fee' => 'Regular']);
+    $after = submissionMadeAt($form, '2026-03-02T12:00:00Z', ['fee' => 'Regular']);
+    Carbon::setTestNow(Carbon::parse('2026-04-01T12:00:00Z'));
+
+    $this->putJson(route('open.forms.submissions.update', ['form' => $form->id, 'submission_id' => $before->id]), [
+        'fee' => 'Early bird',
+    ])->assertOk();
+    expect($before->fresh()->data['fee'])->toBe('Early bird');
+
+    $this->putJson(route('open.forms.submissions.update', ['form' => $form->id, 'submission_id' => $after->id]), [
+        'fee' => 'Early bird',
+    ])->assertStatus(422)->assertJsonValidationErrors(['fee' => 'This option is no longer available.']);
+});
+
+it('keeps for staff the answer to a field shown until a moment, when the submission was made before it', function () {
+    $form = formWithOptionLogic($this, [[
+        'id' => 'shirt', 'name' => 'Free shirt size', 'type' => 'text',
+        'logic' => [
+            'conditions' => optionCondition('current_date_time', 'current_date_time', 'on_or_after', '2026-03-01T00:00:00-08:00'),
+            'actions' => ['hide-block'],
+        ],
+    ]]);
+    $before = submissionMadeAt($form, '2026-02-20T12:00:00Z', ['shirt' => 'M']);
+    $after = submissionMadeAt($form, '2026-03-02T12:00:00Z', []);
+    Carbon::setTestNow(Carbon::parse('2026-04-01T12:00:00Z'));
+
+    $this->putJson(route('open.forms.submissions.update', ['form' => $form->id, 'submission_id' => $before->id]), [
+        'shirt' => 'L',
+    ])->assertOk();
+    expect($before->fresh()->data['shirt'])->toBe('L');
+
+    $this->putJson(route('open.forms.submissions.update', ['form' => $form->id, 'submission_id' => $after->id]), [
+        'shirt' => 'L',
+    ])->assertOk();
+    expect($after->fresh()->data)->not->toHaveKey('shirt');
 });
 
 it('keeps the option rules when the form is saved', function () {

@@ -41,8 +41,14 @@ export function createFormModeStrategy(mode) {
       // The captcha guards respondents' submissions; the form's team editing or viewing one is signed in
       showCaptcha: true,
       // When true, every option is shown and can be chosen, marked (Hidden) or (Closed) when it is,
-      // and no answer is taken away for it: for staff, who are not held to option rules
+      // and no answer is taken away for it: for prefilling and viewing a submission
       showAllOptions: false,
+      // When true, fields the form's logic hides are not shown, although showHiddenFields shows the
+      // fields hidden to carry a value: for staff editing a submission, who follow the form's logic
+      hideFieldsHiddenByLogic: false,
+      // When true, an option with no place left can still be chosen, marked full: for staff, who may
+      // go over an option's capacity
+      overCapacity: false,
       // When true, UI should force classic presentation regardless of form config
       forceClassicPresentation: false
     },
@@ -102,11 +108,13 @@ export function createFormModeStrategy(mode) {
       break
 
     case FormMode.EDIT:
-      // Editing submission - same validation as LIVE mode, but show hidden fields
-      // This ensures edit mode behaves like live mode for validation
+      // Editing submission - same validation and logic as LIVE mode, but show the fields hidden to
+      // carry a value and the internal fields, and let options go over their capacity. Time
+      // conditions are decided as at the submission's moment (EditSubmissionModal)
       strategy.display.showHiddenFields = true
+      strategy.display.hideFieldsHiddenByLogic = true
       strategy.display.showInternalFields = true
-      strategy.display.showAllOptions = true
+      strategy.display.overCapacity = true
       strategy.display.forceClassicPresentation = true
       strategy.display.showBranding = false
       strategy.display.showCaptcha = false

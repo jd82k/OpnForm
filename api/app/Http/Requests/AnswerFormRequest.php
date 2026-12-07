@@ -15,6 +15,7 @@ use App\Rules\ValidUrl;
 use App\Service\Forms\FormLogicPropertyResolver;
 use App\Service\Forms\FormOptionStates;
 use App\Service\Forms\SubmissionAttribution;
+use DateTimeInterface;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -46,6 +47,16 @@ class AnswerFormRequest extends FormRequest
     protected function answersForLogic(): array
     {
         return $this->toArray();
+    }
+
+    /**
+     * The moment the form's logic is decided at, for conditions on the current time and on dates
+     * relative to today: null for now. Staff editing a submission decide it at the submission's own
+     * moment (UpdateFormSubmissionRequest).
+     */
+    protected function logicMoment(): ?DateTimeInterface
+    {
+        return null;
     }
 
     private function getFieldMaxFileSize($fieldProps)
@@ -99,7 +110,8 @@ class AnswerFormRequest extends FormRequest
         // StoreFormSubmissionJob), so they are not validated, and the other fields' logic and custom
         // validation are evaluated without them. A partial submission keeps them, as the respondent
         // may still change their answers, and validates them like the others.
-        $hiddenByLogic = $this->boolean('is_partial') ? [] : FormLogicPropertyResolver::fieldsHiddenByLogic($data, $this->form);
+        $moment = $this->logicMoment();
+        $hiddenByLogic = $this->boolean('is_partial') ? [] : FormLogicPropertyResolver::fieldsHiddenByLogic($data, $this->form, $moment);
         $data = array_diff_key($data, array_flip($hiddenByLogic));
 
         foreach ($this->form->properties as $property) {
@@ -111,12 +123,12 @@ class AnswerFormRequest extends FormRequest
 
             // User custom validation
             if (!$this->isPartial && !(Str::of($property['type'])->startsWith('nf-')) && isset($property['validation'])) {
-                $rules[] = (new CustomFieldValidationRule($property['validation'], $data, $this->form));
+                $rules[] = (new CustomFieldValidationRule($property['validation'], $data, $this->form, $moment));
             }
             if (
                 !$this->isPartial &&
-                FormLogicPropertyResolver::isRequired($property, $data, $this->form) &&
-                !FormLogicPropertyResolver::isHidden($property, $data, $this->form)
+                FormLogicPropertyResolver::isRequired($property, $data, $this->form, $moment) &&
+                !FormLogicPropertyResolver::isHidden($property, $data, $this->form, $moment)
             ) {
                 $rules[] = 'required';
 
@@ -139,15 +151,15 @@ class AnswerFormRequest extends FormRequest
             // Clean id to escape "."
             $propertyId = $property['id'];
 
-            // An option that is closed or hidden now, or Other while it is, cannot be chosen. Staff
-            // editing a submission are not held to it, nor is a partial submission, which keeps what the
-            // respondent has so far. Keep in sync with client/lib/forms/option-states.js
+            // An option that is closed or hidden now, or Other while it is, cannot be chosen: nor by
+            // staff editing a submission, who follow the form's logic as at the submission's moment.
+            // Not a partial submission, which keeps what the respondent has so far. A full option is
+            // not closed here (FormOptionCapacity). Keep in sync with client/lib/forms/option-states.js
             if (
                 FormOptionStates::hasOptionStates($property)
                 && !$this->boolean('is_partial')
-                && !$this->routeIs('open.forms.submissions.update')
             ) {
-                $states = FormOptionStates::fieldOptionStates($property, $data, $this->form);
+                $states = FormOptionStates::fieldOptionStates($property, $data, $this->form, $moment);
                 if (FormOptionStates::unavailableAnswers($property, $data[$propertyId] ?? null, $states) !== []) {
                     $rules[] = function ($attribute, $value, $fail) {
                         $fail('This option is no longer available.');
@@ -172,9 +184,7 @@ class AnswerFormRequest extends FormRequest
                 if (count($answers) === 1 && in_array($answers[0], $exclusive, true)) {
                     $rules = array_values(array_filter($rules, fn ($rule) => !is_string($rule) || !str_starts_with($rule, 'min:')));
                 }
-                // Staff editing a submission are not held to it, so an answer stored before the
-                // option was made exclusive can still be saved
-                if ($exclusive !== [] && !$this->routeIs('open.forms.submissions.update')) {
+                if ($exclusive !== []) {
                     $rules[] = function ($attribute, $value, $fail) use ($answers, $exclusive) {
                         $chosen = array_values(array_intersect($exclusive, $answers));
                         if ($chosen !== [] && count($answers) > 1) {
