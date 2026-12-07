@@ -167,6 +167,17 @@ export function useFormSubmissions() {
     })
   }
 
+  // The form's team adds a submission for someone; the list is read again to show it
+  const createSubmission = (options = {}) => {
+    return useMutation({
+      mutationFn: ({ formId, data }) => formsApi.submissions.create(formId, data),
+      onSuccess: (_, { formId }) => {
+        queryClient.invalidateQueries({ queryKey: ['forms', formId, 'submissions'] })
+      },
+      ...options
+    })
+  }
+
   const updateSubmission = (options = {}) => {
     return useMutation({
       mutationFn: ({ formId, submissionId, data }) => formsApi.submissions.update(formId, submissionId, data),
@@ -260,6 +271,7 @@ export function useFormSubmissions() {
     paginatedList,
     submissionDetail,
     submissionDetailById,
+    createSubmission,
     updateSubmission,
     deleteSubmission,
     deleteMultiSubmissions,

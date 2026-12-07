@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Forms;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\FormSubmissionExportRequest;
+use App\Http\Requests\StoreTeamSubmissionRequest;
 use App\Http\Requests\UpdateFormSubmissionRequest;
 use App\Http\Resources\FormSubmissionResource;
 use App\Http\Resources\ExportJobStatusResource;
@@ -86,6 +87,29 @@ class FormSubmissionController extends Controller
         $submission = $form->submissions()->where('id', $submission_id)->firstOrFail();
         $this->authorize('view', $submission);
         return new FormSubmissionResource($submission);
+    }
+
+    /**
+     * The form's team adds a submission for someone (StoreTeamSubmissionRequest): it is completed
+     * at the moment they give, and runs the form's integrations like any new submission.
+     */
+    public function store(StoreTeamSubmissionRequest $request, Form $form)
+    {
+        $moment = $request->submittedAt();
+        $submissionData = $request->validated();
+        unset($submissionData['submitted_at']);
+        $job = new StoreFormSubmissionJob($form, $submissionData);
+        $job->allowCompletedUpdate = true;
+        $job->logicMoment = $moment;
+        $job->matchExistingRecord = false;
+        $job->handle();
+
+        $submission = $form->submissions()->findOrFail($job->getSubmissionId())->setRelation('form', $form);
+
+        return $this->success([
+            'message' => 'Submission successfully added.',
+            'data' => new FormSubmissionResource($submission),
+        ]);
     }
 
     public function update(UpdateFormSubmissionRequest $request, Form $form, $submission_id)

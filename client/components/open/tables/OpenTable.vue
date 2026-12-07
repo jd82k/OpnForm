@@ -44,6 +44,17 @@
         @click="onDeleteMultiClick"
       />
 
+      <UButton
+        v-if="canModify"
+        size="sm"
+        color="neutral"
+        variant="outline"
+        icon="i-heroicons-plus"
+        label="Add"
+        data-testid="add-submission"
+        @click="showAddSubmissionModal = true"
+      />
+
       <FormExportModal 
         :form="form"
         :columns="columnVisibility"
@@ -187,6 +198,12 @@
       @restored="emit('refresh')"
     />
 
+    <AddSubmissionModal
+      :show="showAddSubmissionModal"
+      :form="form"
+      @close="showAddSubmissionModal = false"
+    />
+
     <EditSubmissionModal
       :show="showEditSubmissionModal"
       :form="form"
@@ -218,6 +235,7 @@ import OpenCheckbox from "./components/OpenCheckbox.vue"
 import OpenPayment from "./components/OpenPayment.vue"
 import OpenSubmissionStatus from "./components/OpenSubmissionStatus.vue"
 import DownloadPdf from "../components/DownloadPdf.vue"
+import AddSubmissionModal from "../components/AddSubmissionModal.vue"
 import EditSubmissionModal from "../components/EditSubmissionModal.vue"
 import RecordOperations from "../components/RecordOperations.vue"
 import ViewSubmissionModal from "../components/ViewSubmissionModal.vue"
@@ -305,6 +323,7 @@ const viewSubmissionId = ref(null)
 const viewModalExtraSubmission = ref(null)
 const pendingViewFromUrl = ref(false)
 const showEditSubmissionModal = ref(false)
+const showAddSubmissionModal = ref(false)
 const editSubmissionId = ref(null)
 const downloadPdfRef = ref(null)
 const activeDownloadSubmissionId = ref(0)
