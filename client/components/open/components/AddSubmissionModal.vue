@@ -109,6 +109,12 @@ const alert = useAlert()
 
 const addSubmission = () => {
   if (!formManager) return
+  // A date typed halfway would be saved empty: said like the server's errors instead.
+  const fieldProblem = formManager.fieldProblemsError()
+  if (fieldProblem) {
+    alert.formValidationError(fieldProblem.data)
+    return
+  }
   createSubmissionMutation.mutateAsync({
     formId: props.form.id,
     data: {
