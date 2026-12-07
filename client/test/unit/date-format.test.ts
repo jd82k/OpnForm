@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   DATE_FORMAT_PRESETS,
+  TIME_FORMAT_PRESETS,
   formatDate,
   patternFromTyped,
+  timeLayout,
+  timePattern,
+  timePatternFromTyped,
   typedFromPattern,
 } from '../../lib/forms/date-format.js'
 
@@ -45,5 +49,49 @@ describe('date formats', () => {
 
   it('falls back to the default format for a broken one', () => {
     expect(formatDate(march31, 'dd/MM/yyyy of')).toBe('31/03/2027')
+  })
+})
+
+describe('time formats', () => {
+  const evening = new Date(2027, 2, 31, 21, 5)
+
+  it('reads the older settings as patterns', () => {
+    expect(timePattern('24')).toBe('HH:mm')
+    expect(timePattern(24)).toBe('HH:mm')
+    expect(timePattern('12')).toBe('h:mm a')
+    expect(timePattern(undefined)).toBe('HH:mm')
+    expect(timePattern('hh:mm a')).toBe('hh:mm a')
+  })
+
+  it('reads a typed format, and keeps every common one', () => {
+    for (const pattern of TIME_FORMAT_PRESETS) {
+      expect(timePatternFromTyped(pattern)).toEqual({ pattern })
+    }
+    expect(timePatternFromTyped('h:MM AM/PM')).toEqual({ pattern: 'h:mm a' })
+    expect(timePatternFromTyped('HH "h" mm')).toEqual({ pattern: "HH 'h' mm" })
+  })
+
+  it('says what is wrong with a typed format', () => {
+    expect(timePatternFromTyped('').error).toMatch(/Enter a format/)
+    expect(timePatternFromTyped('HHH:mm').error).toMatch(/too long/)
+    expect(timePatternFromTyped('HH').error).toMatch(/hour .* and minutes/)
+    expect(timePatternFromTyped('h:mm').error).toMatch(/needs AM\/PM/)
+    expect(timePatternFromTyped('HH:mm a').error).toMatch(/needs AM\/PM/)
+    expect(timePatternFromTyped('HH x mm').error).toMatch(/quotes/)
+  })
+
+  it('formats with the words for AM and PM of the form\'s language', () => {
+    expect(formatDate(evening, timePattern('12'))).toBe('9:05 PM')
+    expect(formatDate(evening, 'HH:mm')).toBe('21:05')
+    expect(formatDate(evening, "HH'h'mm", 'fr')).toBe('21h05')
+    // Afternoon, not evening, at 9 in the evening.
+    expect(formatDate(evening, 'h:mm a', 'zh')).toBe('9:05 下午')
+  })
+
+  it('lays out the boxes: the clock, the zero before the hour, the mark between', () => {
+    expect(timeLayout('24')).toEqual({ hourCycle: 24, padHour: true, separator: ':' })
+    expect(timeLayout('12')).toEqual({ hourCycle: 12, padHour: false, separator: ':' })
+    expect(timeLayout('HH.mm')).toEqual({ hourCycle: 24, padHour: true, separator: '.' })
+    expect(timeLayout("HH'h'mm")).toEqual({ hourCycle: 24, padHour: true, separator: 'h' })
   })
 })

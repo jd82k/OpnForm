@@ -18,8 +18,18 @@
         "password_label": "Contrasinal",
         "dateInput": {
             "select": "Escoller unha data",
-            "selected": "Data seleccionada: {date}",
-            "clear": "Borrar data"
+            "clear": "Borrar data",
+            "start": "inicio",
+            "end": "fin",
+            "dayPeriod": "a.m. ou p.m.",
+            "incomplete": "Escribe a data completa.",
+            "incompleteTime": "Escribe a data e a hora completas.",
+            "noSuchDate": "Esta data non existe.",
+            "noSuchTime": "Esta hora non existe.",
+            "noDayPeriod": "Escolle a.m. ou p.m.",
+            "noPast": "Escolle hoxe ou unha data posterior.",
+            "noFuture": "Escolle hoxe ou unha data anterior.",
+            "endBeforeStart": "A data final non pode ser anterior á inicial."
         },
         "audioPlayer": {
             "play": "Reproducir",

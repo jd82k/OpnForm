@@ -229,9 +229,10 @@ class FormSubmissionFormatter
                 // As the form shows it: the field's date-fns format, names in the form's language.
                 $dateFormat = self::isoFormatFromDateFns($field['date_format'] ?? 'dd/MM/yyyy');
                 if (isset($field['with_time']) && $field['with_time']) {
-                    $dateFormat .= (isset($field['time_format']) && $field['time_format'] == 24) ? ' HH:mm' : ' h:mma';
+                    $dateFormat .= ' ' . self::isoFormatFromDateFns(self::timePattern($field['time_format'] ?? null));
                 }
-                $formatDate = fn ($value) => (new Carbon($value))->locale($this->form->language ?: 'en')->isoFormat($dateFormat);
+                $language = $this->form->language ?: 'en';
+                $formatDate = fn ($value) => self::formatWithDayPeriod(new Carbon($value), $dateFormat, $language);
                 if (is_array($data[$field['id']])) {
                     $field['value'] = isset($data[$field['id']][1]) ? $formatDate($data[$field['id']][0])
                         . ' - ' . $formatDate($data[$field['id']][1]) : $formatDate($data[$field['id']][0]);
@@ -460,8 +461,43 @@ class FormSubmissionFormatter
     }
 
     /**
+     * A date field's time format as a date-fns pattern, as the form shows it
+     * (client/lib/forms/date-format.js): the older settings '24' and '12' are HH:mm and h:mm a.
+     */
+    public static function timePattern(mixed $timeFormat): string
+    {
+        $value = (string) ($timeFormat ?? '24');
+
+        return match ($value) {
+            '', '24' => 'HH:mm',
+            '12' => 'h:mm a',
+            default => $value,
+        };
+    }
+
+    // Where AM/PM goes in an isoFormat made by isoFormatFromDateFns.
+    private const DAY_PERIOD = "\u{0}a\u{0}";
+
+    /**
+     * A date in an isoFormat from isoFormatFromDateFns, with the language's words for AM and PM:
+     * those at 10 am and 3 pm, as the form shows them (Carbon's Chinese says 晚上 at 9 pm).
+     */
+    public static function formatWithDayPeriod(Carbon $date, string $isoFormat, string $language): string
+    {
+        $date = $date->locale($language);
+        if (str_contains($isoFormat, self::DAY_PERIOD)) {
+            $hour = $date->hour < 12 ? 10 : 15;
+            $word = $date->copy()->setTime($hour, 0)->isoFormat('A');
+            $isoFormat = str_replace(self::DAY_PERIOD, '[' . str_replace(['[', ']'], '', $word) . ']', $isoFormat);
+        }
+
+        return $date->isoFormat($isoFormat);
+    }
+
+    /**
      * A date field's format, a date-fns pattern (client/lib/forms/date-format.js), for Carbon's
-     * isoFormat: the tokens the field settings make, and words in quotes.
+     * isoFormat: the tokens the field settings make, and words in quotes. AM/PM is left as a
+     * marker for formatWithDayPeriod.
      */
     public static function isoFormatFromDateFns(string $pattern): string
     {
@@ -470,6 +506,8 @@ class FormSubmissionFormatter
             'MMMM' => 'MMMM', 'MMM' => 'MMM', 'MM' => 'MM', 'M' => 'M',
             'dd' => 'DD', 'd' => 'D',
             'EEEE' => 'dddd', 'EEE' => 'ddd',
+            'HH' => 'HH', 'H' => 'H', 'hh' => 'hh', 'h' => 'h', 'mm' => 'mm',
+            'a' => self::DAY_PERIOD,
         ];
         $result = '';
         $length = strlen($pattern);

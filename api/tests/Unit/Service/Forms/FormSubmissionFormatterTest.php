@@ -134,7 +134,12 @@ it('formats a date in the field\'s format, in the form\'s language', function (a
     'month and day names' => [['date_format' => 'EEEE, MMMM d, yyyy'], '2027-03-31', null, 'Wednesday, March 31, 2027'],
     'words in quotes' => [['date_format' => "d 'de' MMMM yyyy"], '2027-03-31', 'es', '31 de marzo 2027'],
     'in French' => [['date_format' => 'EEE d MMM yyyy'], '2027-03-31', 'fr', 'mer. 31 mars 2027'],
-    'with a 12-hour time' => [['date_format' => 'MMM d, yyyy', 'with_time' => true, 'time_format' => '12'], '2027-03-31T18:05:00-07:00', null, 'Mar 31, 2027 6:05pm'],
+    'with a 12-hour time' => [['date_format' => 'MMM d, yyyy', 'with_time' => true, 'time_format' => '12'], '2027-03-31T18:05:00-07:00', null, 'Mar 31, 2027 6:05 PM'],
+    'with a 24-hour time' => [['date_format' => 'MMM d, yyyy', 'with_time' => true, 'time_format' => '24'], '2027-03-31T08:05:00-07:00', null, 'Mar 31, 2027 08:05'],
+    'with no time format' => [['date_format' => 'dd/MM/yyyy', 'with_time' => true], '2027-03-31T18:05:00-07:00', null, '31/03/2027 18:05'],
+    'with a time pattern' => [['date_format' => 'dd.MM.yyyy', 'with_time' => true, 'time_format' => "H'h'mm"], '2027-03-31T08:05:00-07:00', 'fr', '31.03.2027 8h05'],
+    'with hh:mm a' => [['date_format' => 'MM-dd-yyyy', 'with_time' => true, 'time_format' => 'hh:mm a'], '2027-03-31T09:30:00-07:00', null, '03-31-2027 09:30 AM'],
+    'PM in Chinese, also late in the evening' => [['date_format' => 'MM-dd-yyyy', 'with_time' => true, 'time_format' => 'h:mm a'], '2026-12-07T21:30:00-08:00', 'zh', '12-07-2026 9:30 下午'],
     'a range' => [['date_format' => 'yyyy-MM-dd'], ['2027-03-31', '2027-04-02'], null, '2027-03-31 - 2027-04-02'],
 ]);
 
@@ -145,4 +150,15 @@ it('reads date-fns tokens and quoted words as Carbon\'s isoFormat does', functio
     ['EEE, MMM d, yy', 'ddd, MMM D, YY'],
     ["d 'de' MMMM", 'D [de] MMMM'],
     ["'It''s' d", "[It's] D"],
+    ["HH'h'mm", 'HH[h]mm'],
+]);
+
+it('reads the older time settings as time patterns', function (mixed $setting, string $expected) {
+    expect(FormSubmissionFormatter::timePattern($setting))->toBe($expected);
+})->with([
+    ['24', 'HH:mm'],
+    [24, 'HH:mm'],
+    ['12', 'h:mm a'],
+    [null, 'HH:mm'],
+    ['h:mm a', 'h:mm a'],
 ]);

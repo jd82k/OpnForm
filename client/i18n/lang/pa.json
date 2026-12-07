@@ -18,8 +18,18 @@
         "password_label": "ਪਾਸਵਰਡ",
         "dateInput": {
             "select": "ਤਾਰੀਖ ਚੁਣੋ",
-            "selected": "ਚੁਣੀ ਹੋਈ ਤਾਰੀਖ: {date}",
-            "clear": "ਤਾਰੀਖ ਹਟਾਓ"
+            "clear": "ਤਾਰੀਖ ਹਟਾਓ",
+            "start": "ਸ਼ੁਰੂ",
+            "end": "ਅੰਤ",
+            "dayPeriod": "AM ਜਾਂ PM",
+            "incomplete": "ਪੂਰੀ ਤਾਰੀਖ ਲਿਖੋ।",
+            "incompleteTime": "ਪੂਰੀ ਤਾਰੀਖ ਅਤੇ ਸਮਾਂ ਲਿਖੋ।",
+            "noSuchDate": "ਇਹ ਤਾਰੀਖ ਮੌਜੂਦ ਨਹੀਂ ਹੈ।",
+            "noSuchTime": "ਇਹ ਸਮਾਂ ਮੌਜੂਦ ਨਹੀਂ ਹੈ।",
+            "noDayPeriod": "AM ਜਾਂ PM ਚੁਣੋ।",
+            "noPast": "ਅੱਜ ਜਾਂ ਬਾਅਦ ਦੀ ਤਾਰੀਖ ਚੁਣੋ।",
+            "noFuture": "ਅੱਜ ਜਾਂ ਪਹਿਲਾਂ ਦੀ ਤਾਰੀਖ ਚੁਣੋ।",
+            "endBeforeStart": "ਅੰਤ ਦੀ ਤਾਰੀਖ ਸ਼ੁਰੂ ਦੀ ਤਾਰੀਖ ਤੋਂ ਪਹਿਲਾਂ ਨਹੀਂ ਹੋ ਸਕਦੀ।"
         },
         "audioPlayer": {
             "play": "ਚਲਾਓ",

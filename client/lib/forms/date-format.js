@@ -114,7 +114,14 @@ export function dateLocale(language) {
   try {
     const names = (options, part) => {
       const formatter = new Intl.DateTimeFormat(language, { ...options, timeZone: 'UTC' })
-      return date => formatter.formatToParts(date).find(item => item.type === part)?.value
+      return (date) => {
+        const parts = formatter.formatToParts(date)
+        const at = parts.findIndex(item => item.type === part)
+        const value = parts[at]?.value
+        // Chinese and Japanese write 12月: the month part alone is just "12", so 月 comes too.
+        const next = parts[at + 1]
+        return /^\d+$/.test(value ?? '') && next?.type === 'literal' && next.value.trim() ? value + next.value.trim() : value
+      }
     }
     const months = {
       // In a date, as some languages decline the month ("31 марта"), and on its own.
@@ -122,6 +129,9 @@ export function dateLocale(language) {
       standalone: { wide: names({ month: 'long' }, 'month'), abbreviated: names({ month: 'short' }, 'month') },
     }
     const days = { wide: names({ weekday: 'long' }, 'weekday'), abbreviated: names({ weekday: 'short' }, 'weekday') }
+    // AM and PM at 10 am and 3 pm, the hours that only ever get those words (9 pm is 晚上 on iPhone).
+    const period = names({ hour: 'numeric', hour12: true }, 'dayPeriod')
+    const periods = { am: period(Date.UTC(2021, 0, 1, 10)), pm: period(Date.UTC(2021, 0, 1, 15)) }
     locale = {
       ...enUS,
       code: language,
@@ -131,6 +141,7 @@ export function dateLocale(language) {
           (months[context]?.[width] ?? months.formatting.wide)(Date.UTC(2021, index, 15)),
         // August 1, 2021 was a Sunday, date-fns' day 0.
         day: (index, { width = 'wide' } = {}) => (days[width] ?? days.wide)(Date.UTC(2021, 7, 1 + index)),
+        dayPeriod: (value, options) => periods[value] ?? enUS.localize.dayPeriod(value, options),
       },
     }
   } catch {
@@ -147,5 +158,108 @@ export function formatDate(date, pattern, language) {
     return format(date, pattern || DEFAULT_DATE_FORMAT, { locale })
   } catch {
     return format(date, DEFAULT_DATE_FORMAT, { locale })
+  }
+}
+
+// A date field's time format (field.time_format): '24' and '12' as before, or a date-fns time
+// pattern. Form builders pick a common one or type their own: H or HH for a 24-hour clock, h or
+// hh for a 12-hour one (two letters write 09, one writes 9), mm for minutes and a for AM/PM.
+export const TIME_FORMAT_PRESETS = ['HH:mm', 'H:mm', 'h:mm a', 'hh:mm a', 'HH.mm', "HH'h'mm"]
+
+/** The time pattern of a field: the old '24' and '12' are HH:mm and h:mm a. */
+export function timePattern(timeFormat) {
+  const value = String(timeFormat ?? '24')
+  if (value === '24') return 'HH:mm'
+  if (value === '12') return 'h:mm a'
+  return value
+}
+
+/** A typed time format as a date-fns pattern: { pattern } or { error }, like patternFromTyped. */
+export function timePatternFromTyped(typed) {
+  const text = (typed ?? '').trim()
+  if (!text) return { error: 'Enter a format, such as HH:mm.' }
+  let pattern = ''
+  let i = 0
+  while (i < text.length) {
+    const char = text[i]
+    if (char === '"' || char === "'") {
+      const end = text.indexOf(char, i + 1)
+      if (end === -1) return { error: 'Close the quotes.' }
+      const words = text.slice(i + 1, end)
+      if (words) pattern += `'${words.replace(/'/g, "''")}'`
+      i = end + 1
+      continue
+    }
+    // AM/PM, written as a, am, pm or am/pm in any case.
+    const period = /^(am\/pm|am|pm|a)(?![a-z])/i.exec(text.slice(i))
+    if (period) {
+      pattern += 'a'
+      i += period[0].length
+      continue
+    }
+    let count = 1
+    while (text[i + count] === char) count++
+    if (char === 'H' || char === 'h') {
+      if (count > 2) return { error: `"${text.slice(i, i + count)}" is too long: use ${char} or ${char}${char}.` }
+      pattern += char.repeat(count)
+    } else if (char === 'm' || char === 'M') {
+      if (count > 2) return { error: 'Use mm for minutes.' }
+      pattern += 'mm'
+    } else if (/\p{L}/u.test(char)) {
+      return { error: 'Put words in quotes, such as HH "h" mm.' }
+    } else {
+      pattern += char.repeat(count)
+    }
+    i += count
+  }
+  const tokens = timeTokens(pattern).filter(t => !t.literal).map(t => t.text[0])
+  if (!tokens.some(t => t === 'H' || t === 'h') || !tokens.includes('m')) {
+    return { error: 'Use an hour (HH or h) and minutes (mm).' }
+  }
+  if (tokens.includes('h') !== tokens.includes('a')) {
+    return { error: 'A 12-hour clock (h) needs AM/PM (a), and a 24-hour one (H) has none.' }
+  }
+  return { pattern }
+}
+
+// A time pattern as tokens (HH, h, mm, a) and the literal text between them, quotes taken off.
+function timeTokens(pattern) {
+  const tokens = []
+  let i = 0
+  while (i < pattern.length) {
+    const char = pattern[i]
+    if (char === "'") {
+      let words = ''
+      i++
+      while (i < pattern.length) {
+        if (pattern[i] === "'" && pattern[i + 1] === "'") { words += "'"; i += 2; continue }
+        if (pattern[i] === "'") { i++; break }
+        words += pattern[i++]
+      }
+      tokens.push({ literal: true, text: words })
+      continue
+    }
+    let count = 1
+    while (pattern[i + count] === char) count++
+    tokens.push({ literal: !/[A-Za-z]/.test(char), text: char.repeat(count) })
+    i += count
+  }
+  return tokens
+}
+
+/**
+ * How a time format shows in the typing boxes: { hourCycle: 12 | 24, padHour, separator }.
+ * Where AM/PM goes is the language's (上午 9:30 in Chinese, 9:30 AM in English).
+ */
+export function timeLayout(timeFormat) {
+  const tokens = timeTokens(timePattern(timeFormat))
+  const hourAt = tokens.findIndex(t => !t.literal && /^[Hh]/.test(t.text))
+  const minuteAt = tokens.findIndex(t => !t.literal && t.text[0] === 'm')
+  if (hourAt === -1 || minuteAt === -1) return { hourCycle: 24, padHour: true, separator: ':' }
+  const between = tokens.slice(Math.min(hourAt, minuteAt) + 1, Math.max(hourAt, minuteAt))
+  return {
+    hourCycle: tokens[hourAt].text[0] === 'h' ? 12 : 24,
+    padHour: tokens[hourAt].text.length === 2,
+    separator: between.map(t => t.text).join('').trim() || ':',
   }
 }

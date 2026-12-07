@@ -18,8 +18,18 @@
         "password_label": "Parola",
         "dateInput": {
             "select": "Tarih seç",
-            "selected": "Seçilen tarih: {date}",
-            "clear": "Tarihi temizle"
+            "clear": "Tarihi temizle",
+            "start": "başlangıç",
+            "end": "bitiş",
+            "dayPeriod": "ÖÖ veya ÖS",
+            "incomplete": "Tarihin tamamını girin.",
+            "incompleteTime": "Tarihin ve saatin tamamını girin.",
+            "noSuchDate": "Bu tarih yok.",
+            "noSuchTime": "Bu saat yok.",
+            "noDayPeriod": "ÖÖ veya ÖS seçin.",
+            "noPast": "Bugünü veya daha sonraki bir tarihi seçin.",
+            "noFuture": "Bugünü veya daha önceki bir tarihi seçin.",
+            "endBeforeStart": "Bitiş tarihi başlangıç tarihinden önce olamaz."
         },
         "audioPlayer": {
             "play": "Oynat",

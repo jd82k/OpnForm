@@ -18,8 +18,18 @@
         "password_label": "Contrasenya",
         "dateInput": {
             "select": "Tria una data",
-            "selected": "Data seleccionada: {date}",
-            "clear": "Esborra la data"
+            "clear": "Esborra la data",
+            "start": "inici",
+            "end": "final",
+            "dayPeriod": "AM o PM",
+            "incomplete": "Escriu la data completa.",
+            "incompleteTime": "Escriu la data i l'hora completes.",
+            "noSuchDate": "Aquesta data no existeix.",
+            "noSuchTime": "Aquesta hora no existeix.",
+            "noDayPeriod": "Tria AM o PM.",
+            "noPast": "Tria avui o una data posterior.",
+            "noFuture": "Tria avui o una data anterior.",
+            "endBeforeStart": "La data final no pot ser anterior a la inicial."
         },
         "audioPlayer": {
             "play": "Reprodueix",

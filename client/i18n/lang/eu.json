@@ -18,8 +18,18 @@
         "password_label": "Pasahitza",
         "dateInput": {
             "select": "Aukeratu data",
-            "selected": "Hautatutako data: {date}",
-            "clear": "Ezabatu data"
+            "clear": "Ezabatu data",
+            "start": "hasiera",
+            "end": "amaiera",
+            "dayPeriod": "AM edo PM",
+            "incomplete": "Idatzi data osoa.",
+            "incompleteTime": "Idatzi data eta ordua osorik.",
+            "noSuchDate": "Data hori ez dago.",
+            "noSuchTime": "Ordu hori ez dago.",
+            "noDayPeriod": "Aukeratu AM edo PM.",
+            "noPast": "Aukeratu gaur edo geroagoko data bat.",
+            "noFuture": "Aukeratu gaur edo lehenagoko data bat.",
+            "endBeforeStart": "Amaiera-data ezin da hasiera-data baino lehenagokoa izan."
         },
         "audioPlayer": {
             "play": "Erreproduzitu",

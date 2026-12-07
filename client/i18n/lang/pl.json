@@ -18,8 +18,18 @@
         "password_label": "Hasło",
         "dateInput": {
             "select": "Wybierz datę",
-            "selected": "Wybrana data: {date}",
-            "clear": "Wyczyść datę"
+            "clear": "Wyczyść datę",
+            "start": "początek",
+            "end": "koniec",
+            "dayPeriod": "AM lub PM",
+            "incomplete": "Wpisz pełną datę.",
+            "incompleteTime": "Wpisz pełną datę i godzinę.",
+            "noSuchDate": "Taka data nie istnieje.",
+            "noSuchTime": "Taka godzina nie istnieje.",
+            "noDayPeriod": "Wybierz AM lub PM.",
+            "noPast": "Wybierz dzisiejszą lub późniejszą datę.",
+            "noFuture": "Wybierz dzisiejszą lub wcześniejszą datę.",
+            "endBeforeStart": "Data końcowa nie może być wcześniejsza niż początkowa."
         },
         "audioPlayer": {
             "play": "Odtwórz",

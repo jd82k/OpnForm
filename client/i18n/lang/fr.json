@@ -37,8 +37,18 @@
         },
         "dateInput": {
             "select": "Choisir une date",
-            "selected": "Date choisie : {date}",
-            "clear": "Effacer la date"
+            "clear": "Effacer la date",
+            "start": "début",
+            "end": "fin",
+            "dayPeriod": "AM ou PM",
+            "incomplete": "Saisissez la date complète.",
+            "incompleteTime": "Saisissez la date et l'heure complètes.",
+            "noSuchDate": "Cette date n'existe pas.",
+            "noSuchTime": "Cette heure n'existe pas.",
+            "noDayPeriod": "Choisissez AM ou PM.",
+            "noPast": "Choisissez aujourd'hui ou une date ultérieure.",
+            "noFuture": "Choisissez aujourd'hui ou une date antérieure.",
+            "endBeforeStart": "La date de fin ne peut pas être avant la date de début."
         },
         "fileInput": {
             "cancelUpload": "Annuler le téléversement",

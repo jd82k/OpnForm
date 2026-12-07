@@ -18,8 +18,18 @@
         "password_label": "Jelszó",
         "dateInput": {
             "select": "Dátum kiválasztása",
-            "selected": "Kiválasztott dátum: {date}",
-            "clear": "Dátum törlése"
+            "clear": "Dátum törlése",
+            "start": "kezdés",
+            "end": "vége",
+            "dayPeriod": "de. vagy du.",
+            "incomplete": "Adja meg a teljes dátumot.",
+            "incompleteTime": "Adja meg a teljes dátumot és időpontot.",
+            "noSuchDate": "Ez a dátum nem létezik.",
+            "noSuchTime": "Ez az időpont nem létezik.",
+            "noDayPeriod": "Válassza a de. vagy du. lehetőséget.",
+            "noPast": "Válassza a mai vagy egy későbbi dátumot.",
+            "noFuture": "Válassza a mai vagy egy korábbi dátumot.",
+            "endBeforeStart": "A záró dátum nem lehet a kezdő dátum előtt."
         },
         "audioPlayer": {
             "play": "Lejátszás",
