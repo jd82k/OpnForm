@@ -313,11 +313,20 @@
       />
       <flat-select-input
         v-if="field.with_time"
-        name="time_format"
+        v-model="timeFormatChoice"
+        name="time_format_choice"
         class="mt-4"
-        :form="field"
         :options="timeFormatOptions"
         label="Time format"
+      />
+      <text-input
+        v-if="field.with_time && timeFormatChoice === 'custom'"
+        v-model="customTimeFormat"
+        name="custom_time_format"
+        class="mt-2"
+        label="Custom time format"
+        placeholder="HH:mm"
+        :help="customTimeFormatHelp"
       />
       <flat-select-input
         v-model="dateFormatChoice"
@@ -466,6 +475,7 @@
         name="prefill"
         class="mt-3"
         :form="field"
+        :date-format="field.date_format"
         :time-format="field.time_format"
         :with-time="field.with_time === true"
         :date-range="field.date_range === true"
@@ -683,7 +693,7 @@ import InputMaskOptions from './InputMaskOptions.vue'
 import EditorSectionHeader from '~/components/open/forms/components/form-components/EditorSectionHeader.vue'
 import PlanTag from '~/components/app/PlanTag.vue'
 import MentionInput from '~/components/forms/heavy/MentionInput.vue'
-import { DATE_FORMAT_PRESETS, DEFAULT_DATE_FORMAT, formatDate, patternFromTyped, typedFromPattern } from '~/lib/forms/date-format.js'
+import { DATE_FORMAT_PRESETS, DEFAULT_DATE_FORMAT, TIME_FORMAT_PRESETS, formatDate, patternFromTyped, timePattern, timePatternFromTyped, typedFromPattern } from '~/lib/forms/date-format.js'
 import { applyFieldTypeDefaults } from '~/composables/forms/initForm.js'
 import BlockMediaOptions from '~/components/open/forms/components/media/BlockMediaOptions.vue'
 import { TOOLBAR_COLORS } from '~/lib/quill/toolbarColors.js'
@@ -708,6 +718,7 @@ export default {
   data() {
     return {
       typedDateFormat: null,
+      typedTimeFormat: null,
       typesWithoutPlaceholder: ['date', 'checkbox', 'files', 'payment', 'matrix', 'signature', 'barcode', 'scale', 'slider', 'rating'],
       allCountries: countryCodes,
       barcodeDecodersOptions: [
@@ -804,9 +815,47 @@ export default {
       const example = pattern ? `Today: ${formatDate(new Date(), pattern, this.form?.language)}. ` : `${error} `
       return example + 'yyyy year, mm month (mmm Mar, mmmm March), dd day (ddd Wed, dddd Wednesday); put other words in quotes.'
     },
-    timeFormatOptions() {
-      return [{ name: '13:00', value: '24', },
-      { name: '01:00 PM', value: '12', },]
+    timeFormatOptions () {
+      // A morning and an evening time, so the clock and the zero before the hour both show.
+      const times = [new Date(2000, 0, 1, 9, 5), new Date(2000, 0, 1, 21, 5)]
+      return [
+        ...TIME_FORMAT_PRESETS.map(timeFormat => ({
+          name: times.map(time => formatDate(time, timeFormat, this.form?.language)).join(' · '),
+          value: timeFormat,
+        })),
+        { name: 'Custom…', value: 'custom' }
+      ]
+    },
+    // A common format, or 'custom' while one is typed or the field has its own. The older
+    // settings '24' and '12' show as HH:mm and h:mm a.
+    timeFormatChoice: {
+      get () {
+        const current = timePattern(this.field.time_format)
+        return this.typedTimeFormat === null && TIME_FORMAT_PRESETS.includes(current) ? current : 'custom'
+      },
+      set (value) {
+        if (value === 'custom') {
+          this.typedTimeFormat = timePattern(this.field.time_format)
+        } else {
+          this.typedTimeFormat = null
+          this.field.time_format = value
+        }
+      }
+    },
+    customTimeFormat: {
+      get () {
+        return this.typedTimeFormat ?? timePattern(this.field.time_format)
+      },
+      set (value) {
+        this.typedTimeFormat = value
+        const { pattern } = timePatternFromTyped(value)
+        if (pattern) this.field.time_format = pattern
+      }
+    },
+    customTimeFormatHelp () {
+      const { pattern, error } = timePatternFromTyped(this.customTimeFormat)
+      const example = pattern ? `Now: ${formatDate(new Date(), pattern, this.form?.language)}. ` : `${error} `
+      return example + 'HH 24-hour clock, hh 12-hour clock (H or h without the zero before 10), mm minutes, a AM/PM; put other words in quotes.'
     },
     displayBasedOnAdvanced() {
       if (this.field.generates_uuid || this.field.generates_auto_increment_id) {

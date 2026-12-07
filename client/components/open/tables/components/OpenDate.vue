@@ -11,6 +11,7 @@
 <script setup>
 import { format } from 'date-fns'
 import { default as _has } from 'lodash/has'
+import { timePattern } from '~/lib/forms/date-format.js'
 
 const props = defineProps({
   property: {
@@ -42,7 +43,7 @@ const formattedDate = (val) => {
   const timeFormat = _has(props.property, 'time_format') ? props.property.time_format : '24'
   if (props.property?.with_time) {
     try {
-      return format(toDate(val), dateFormat + (timeFormat == 12 ? ' p':' HH:mm'))
+      return format(toDate(val), `${dateFormat} ${timePattern(timeFormat)}`)
     } catch {
       return ''
     }

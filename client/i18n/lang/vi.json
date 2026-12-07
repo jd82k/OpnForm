@@ -18,8 +18,18 @@
         "password_label": "Mật khẩu",
         "dateInput": {
             "select": "Chọn ngày",
-            "selected": "Ngày đã chọn: {date}",
-            "clear": "Xóa ngày"
+            "clear": "Xóa ngày",
+            "start": "bắt đầu",
+            "end": "kết thúc",
+            "dayPeriod": "SA hoặc CH",
+            "incomplete": "Nhập đầy đủ ngày.",
+            "incompleteTime": "Nhập đầy đủ ngày và giờ.",
+            "noSuchDate": "Ngày này không tồn tại.",
+            "noSuchTime": "Giờ này không tồn tại.",
+            "noDayPeriod": "Chọn SA hoặc CH.",
+            "noPast": "Chọn hôm nay hoặc một ngày sau đó.",
+            "noFuture": "Chọn hôm nay hoặc một ngày trước đó.",
+            "endBeforeStart": "Ngày kết thúc không thể trước ngày bắt đầu."
         },
         "audioPlayer": {
             "play": "Phát",

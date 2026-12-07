@@ -18,8 +18,18 @@
         "password_label": "Wachtwoord",
         "dateInput": {
             "select": "Datum selecteren",
-            "selected": "Geselecteerde datum: {date}",
-            "clear": "Datum wissen"
+            "clear": "Datum wissen",
+            "start": "begin",
+            "end": "einde",
+            "dayPeriod": "AM of PM",
+            "incomplete": "Vul de volledige datum in.",
+            "incompleteTime": "Vul de volledige datum en tijd in.",
+            "noSuchDate": "Deze datum bestaat niet.",
+            "noSuchTime": "Dit tijdstip bestaat niet.",
+            "noDayPeriod": "Kies AM of PM.",
+            "noPast": "Kies vandaag of een latere datum.",
+            "noFuture": "Kies vandaag of een eerdere datum.",
+            "endBeforeStart": "De einddatum mag niet vóór de begindatum liggen."
         },
         "audioPlayer": {
             "play": "Afspelen",

@@ -18,8 +18,18 @@
         "password_label": "পাসওয়ার্ড",
         "dateInput": {
             "select": "তারিখ নির্বাচন করুন",
-            "selected": "নির্বাচিত তারিখ: {date}",
-            "clear": "তারিখ মুছুন"
+            "clear": "তারিখ মুছুন",
+            "start": "শুরু",
+            "end": "শেষ",
+            "dayPeriod": "AM বা PM",
+            "incomplete": "পুরো তারিখ লিখুন।",
+            "incompleteTime": "পুরো তারিখ ও সময় লিখুন।",
+            "noSuchDate": "এই তারিখের অস্তিত্ব নেই।",
+            "noSuchTime": "এই সময়ের অস্তিত্ব নেই।",
+            "noDayPeriod": "AM বা PM বেছে নিন।",
+            "noPast": "আজ বা পরের কোনো তারিখ বেছে নিন।",
+            "noFuture": "আজ বা আগের কোনো তারিখ বেছে নিন।",
+            "endBeforeStart": "শেষের তারিখ শুরুর তারিখের আগে হতে পারে না।"
         },
         "audioPlayer": {
             "play": "চালান",

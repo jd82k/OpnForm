@@ -18,8 +18,18 @@
         "password_label": "Tembung sandi",
         "dateInput": {
             "select": "Pilih tanggal",
-            "selected": "Tanggal sing dipilih: {date}",
-            "clear": "Busak tanggal"
+            "clear": "Busak tanggal",
+            "start": "wiwitan",
+            "end": "pungkasan",
+            "dayPeriod": "AM utawa PM",
+            "incomplete": "Isi tanggal kanthi jangkep.",
+            "incompleteTime": "Isi tanggal lan wektu kanthi jangkep.",
+            "noSuchDate": "Tanggal iki ora ana.",
+            "noSuchTime": "Wektu iki ora ana.",
+            "noDayPeriod": "Pilih AM utawa PM.",
+            "noPast": "Pilih dina iki utawa tanggal sabanjure.",
+            "noFuture": "Pilih dina iki utawa tanggal sadurunge.",
+            "endBeforeStart": "Tanggal pungkasan ora kena sadurunge tanggal wiwitan."
         },
         "audioPlayer": {
             "play": "Puter",

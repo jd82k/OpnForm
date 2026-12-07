@@ -42,8 +42,18 @@
         },
         "dateInput": {
             "select": "Select date",
-            "selected": "Selected date: {date}",
-            "clear": "Clear date"
+            "clear": "Clear date",
+            "start": "start",
+            "end": "end",
+            "dayPeriod": "AM or PM",
+            "incomplete": "Enter the whole date.",
+            "incompleteTime": "Enter the whole date and time.",
+            "noSuchDate": "This date does not exist.",
+            "noSuchTime": "This time does not exist.",
+            "noDayPeriod": "Choose AM or PM.",
+            "noPast": "Choose today or a later date.",
+            "noFuture": "Choose today or an earlier date.",
+            "endBeforeStart": "The end date can't be before the start date."
         },
         "fileInput": {
             "cancelUpload": "Cancel upload",

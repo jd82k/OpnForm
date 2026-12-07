@@ -109,6 +109,12 @@ const emit = defineEmits(["close"])
 const alert = useAlert()
 
 const updateForm = () => {
+  // A date typed halfway would be saved empty: said like the server's errors instead.
+  const fieldProblem = formManager.fieldProblemsError()
+  if (fieldProblem) {
+    alert.formValidationError(fieldProblem.data)
+    return
+  }
   updateSubmissionMutation.mutateAsync({
     formId: props.form.id,
     submissionId: props.submission.id,

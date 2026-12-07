@@ -1,4 +1,5 @@
 import { computed, toValue } from 'vue'
+import { fieldProblems } from '../field-problems.js'
 
 /**
  * @fileoverview Composable for handling form validation logic.
@@ -137,10 +138,28 @@ export function useFormValidation(formConfig, form, managerState) {
     }
   }
 
+  /**
+   * Answers the fields themselves know are wrong, such as a date typed halfway (see
+   * field-problems.js): shown on their fields, like the server's errors.
+   * @param {Array<String>|null} fieldIds - The fields to look at; null for all of them.
+   * @returns {Error|null} An error shaped like the server's 422 when there are any.
+   */
+  const fieldProblemsError = (fieldIds = null) => {
+    const problems = fieldProblems(formRef.value, fieldIds)
+    if (Object.keys(problems).length === 0) return null
+    const errors = Object.fromEntries(Object.entries(problems).map(([id, message]) => [id, [message]]))
+    formRef.value.errors.set({ ...formRef.value.errors.all(), ...errors })
+    const error = new Error(Object.values(problems)[0])
+    error.response = { status: 422 }
+    error.data = { message: error.message, errors }
+    return error
+  }
+
   // --- Exposed API ---
   return {
     // Methods
     validateFields,
+    fieldProblemsError,
     validateCurrentPage,
     validateSubmissionIfNotLastPage,
     filterValidatableFields,

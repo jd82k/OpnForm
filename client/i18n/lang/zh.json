@@ -18,8 +18,18 @@
         "password_label": "密码",
         "dateInput": {
             "select": "选择日期",
-            "selected": "已选日期：{date}",
-            "clear": "清除日期"
+            "clear": "清除日期",
+            "start": "开始",
+            "end": "结束",
+            "dayPeriod": "上午或下午",
+            "incomplete": "请填写完整的日期。",
+            "incompleteTime": "请填写完整的日期和时间。",
+            "noSuchDate": "这个日期不存在。",
+            "noSuchTime": "这个时间不存在。",
+            "noDayPeriod": "请选择上午或下午。",
+            "noPast": "请选择今天或以后的日期。",
+            "noFuture": "请选择今天或以前的日期。",
+            "endBeforeStart": "结束日期不能早于开始日期。"
         },
         "audioPlayer": {
             "play": "播放",

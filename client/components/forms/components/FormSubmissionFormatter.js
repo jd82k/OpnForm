@@ -1,5 +1,5 @@
 import { isValid, parseISO } from 'date-fns'
-import { DEFAULT_DATE_FORMAT, formatDate } from '~/lib/forms/date-format.js'
+import { DEFAULT_DATE_FORMAT, formatDate, timePattern } from '~/lib/forms/date-format.js'
 
 // Singleton cache for formatter instances (keyed by form slug)
 const formatterCache = new Map()
@@ -116,8 +116,7 @@ export class FormSubmissionFormatter {
     }
 
     // As the form shows it: the field's own format, month and day names in the form's language.
-    // time_format is saved as '24' or '12'.
-    const timeFormat = field.with_time ? (String(field.time_format) === '24' ? 'HH:mm' : 'h:mm a') : ''
+    const timeFormat = field.with_time ? timePattern(field.time_format) : ''
     const fullFormat = `${field.date_format || DEFAULT_DATE_FORMAT}${timeFormat ? ' ' + timeFormat : ''}`
 
     const formatValue = (date) => {

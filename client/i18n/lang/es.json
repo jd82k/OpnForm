@@ -18,8 +18,18 @@
         "password_label": "Contraseña",
         "dateInput": {
             "select": "Seleccionar una fecha",
-            "selected": "Fecha seleccionada: {date}",
-            "clear": "Borrar fecha"
+            "clear": "Borrar fecha",
+            "start": "inicio",
+            "end": "fin",
+            "dayPeriod": "a. m. o p. m.",
+            "incomplete": "Escribe la fecha completa.",
+            "incompleteTime": "Escribe la fecha y la hora completas.",
+            "noSuchDate": "Esta fecha no existe.",
+            "noSuchTime": "Esta hora no existe.",
+            "noDayPeriod": "Elige a. m. o p. m.",
+            "noPast": "Elige hoy o una fecha posterior.",
+            "noFuture": "Elige hoy o una fecha anterior.",
+            "endBeforeStart": "La fecha final no puede ser anterior a la inicial."
         },
         "audioPlayer": {
             "play": "Reproducir",

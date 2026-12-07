@@ -18,8 +18,18 @@
         "password_label": "Lösenord",
         "dateInput": {
             "select": "Välj datum",
-            "selected": "Valt datum: {date}",
-            "clear": "Rensa datum"
+            "clear": "Rensa datum",
+            "start": "start",
+            "end": "slut",
+            "dayPeriod": "fm eller em",
+            "incomplete": "Ange hela datumet.",
+            "incompleteTime": "Ange hela datumet och tiden.",
+            "noSuchDate": "Det datumet finns inte.",
+            "noSuchTime": "Den tiden finns inte.",
+            "noDayPeriod": "Välj fm eller em.",
+            "noPast": "Välj i dag eller ett senare datum.",
+            "noFuture": "Välj i dag eller ett tidigare datum.",
+            "endBeforeStart": "Slutdatumet kan inte vara före startdatumet."
         },
         "audioPlayer": {
             "play": "Spela upp",

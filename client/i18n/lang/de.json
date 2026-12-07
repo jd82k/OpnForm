@@ -18,8 +18,18 @@
         "password_label": "Passwort",
         "dateInput": {
             "select": "Datum auswählen",
-            "selected": "Ausgewähltes Datum: {date}",
-            "clear": "Datum löschen"
+            "clear": "Datum löschen",
+            "start": "Beginn",
+            "end": "Ende",
+            "dayPeriod": "AM oder PM",
+            "incomplete": "Geben Sie das vollständige Datum ein.",
+            "incompleteTime": "Geben Sie Datum und Uhrzeit vollständig ein.",
+            "noSuchDate": "Dieses Datum gibt es nicht.",
+            "noSuchTime": "Diese Uhrzeit gibt es nicht.",
+            "noDayPeriod": "Wählen Sie AM oder PM.",
+            "noPast": "Wählen Sie heute oder ein späteres Datum.",
+            "noFuture": "Wählen Sie heute oder ein früheres Datum.",
+            "endBeforeStart": "Das Enddatum darf nicht vor dem Startdatum liegen."
         },
         "audioPlayer": {
             "play": "Abspielen",

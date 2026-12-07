@@ -18,8 +18,18 @@
         "password_label": "Lozinka",
         "dateInput": {
             "select": "Izaberite datum",
-            "selected": "Izabrani datum: {date}",
-            "clear": "Obriši datum"
+            "clear": "Obriši datum",
+            "start": "početak",
+            "end": "kraj",
+            "dayPeriod": "pre podne ili po podne",
+            "incomplete": "Unesite ceo datum.",
+            "incompleteTime": "Unesite ceo datum i vreme.",
+            "noSuchDate": "Ovaj datum ne postoji.",
+            "noSuchTime": "Ovo vreme ne postoji.",
+            "noDayPeriod": "Izaberite pre podne ili po podne.",
+            "noPast": "Izaberite današnji ili kasniji datum.",
+            "noFuture": "Izaberite današnji ili raniji datum.",
+            "endBeforeStart": "Datum završetka ne može biti pre datuma početka."
         },
         "audioPlayer": {
             "play": "Reprodukuj",

@@ -870,36 +870,37 @@ test("editor undo and redo preserve a renamed form through save", async ({ page,
   await expect(page.locator("#form-editor-title")).toHaveText(updatedTitle)
 })
 
-test("calendar selection and clear preserve the submitted day", async ({ page, request }) => {
+test("a typed date, a cleared one and a day from the calendar submit the day shown", async ({ page, request }) => {
   const form = await apiCreateForm(request, {
-    title: uniqueTitle("Calendar Compatibility"),
+    title: uniqueTitle("Date Field"),
     payloadOverrides: { properties: [{ id: "appointment", name: "Appointment", type: "date", required: true, date_format: "yyyy-MM-dd" }] },
   })
   await openPublicForm(page, form.slug)
-  const trigger = page.getByRole("button", { name: "Appointment — Select date", exact: true })
+  const year = page.getByRole("textbox", { name: /^Appointment — / }).first()
+  const boxes = page.locator("input[data-segment]")
   const clear = page.getByRole("button", { name: "Appointment — Clear date", exact: true })
-  await trigger.click()
-  await expect(trigger).toHaveAttribute("aria-expanded", "true")
-  await expect(trigger).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)")
-  const day = page.locator(".vc-day:not(.is-not-in-month)").filter({ has: page.locator(".vc-day-content").filter({ hasText: /^15$/ }) }).first()
-  const selectedDay = (await day.getAttribute("class"))?.match(/(?:^|\s)id-(\d{4}-\d{2}-\d{2})(?:\s|$)/)?.[1]
-  expect(selectedDay).toBeTruthy()
-  await day.getByRole("button").click()
-  await expect(page.getByRole("button", { name: `Appointment — Selected date: ${selectedDay}`, exact: true })).toBeVisible()
+  const boxValues = () => boxes.evaluateAll(inputs => inputs.map(input => (input as HTMLInputElement).value))
+
+  // Typed: the digits run on from box to box.
+  await year.click()
+  await page.keyboard.type("20270331")
+  await expect.poll(boxValues).toEqual(["2027", "03", "31"])
+
+  // Half a date is not sent: the form says why.
   await clear.click()
-  await expect(trigger).toHaveAttribute("aria-expanded", "false")
-  await expect(page.locator(".vc-container")).toBeHidden()
-  await trigger.click()
-  await expect(trigger).toHaveAttribute("aria-expanded", "true")
-  await day.getByRole("button").click()
-  for (const key of ["Enter", "Space"]) {
-    await clear.press(key)
-    await expect(trigger).toHaveAttribute("aria-expanded", "false")
-    await expect(page.locator(".vc-container")).toBeHidden()
-    await trigger.click()
-    await expect(trigger).toHaveAttribute("aria-expanded", "true")
-    await day.getByRole("button").click()
-  }
+  await expect.poll(boxValues).toEqual(["", "", ""])
+  await page.keyboard.type("202703")
+  await page.getByRole("button", { name: /submit/i }).click()
+  await expect(page.getByText("Enter the whole date.").first()).toBeVisible()
+
+  // Picked in the calendar: the 15th of the month shown.
+  await page.getByRole("button", { name: "Appointment — Select date", exact: true }).click()
+  const day = page.locator("[data-value$='-15']:not([data-outside-view])").first()
+  const selectedDay = await day.getAttribute("data-value")
+  expect(selectedDay).toMatch(/^\d{4}-\d{2}-15$/)
+  await day.click()
+  await expect.poll(boxValues).toEqual(selectedDay!.split("-"))
+
   await page.getByRole("button", { name: /submit/i }).click()
   await expectSubmissionSuccess(page)
   const token = await apiLogin(request)

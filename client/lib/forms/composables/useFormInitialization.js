@@ -2,6 +2,7 @@ import { toValue } from 'vue'
 import { formsApi } from '~/api'
 import clonedeep from 'clone-deep'
 import { createError } from '#app'
+import { todayAnswer } from '~/lib/forms/date-value.js'
 
 /**
  * @fileoverview Composable for initializing form data, with complete handling of 
@@ -230,7 +231,7 @@ export function useFormInitialization(formConfig, form, pendingSubmission, heldA
     formConfig.value.properties.forEach(field => {
       // Handle date fields with prefill_today, only if no value is set
       if (field.type === 'date' && field.prefill_today && form[field.id] == null) {
-        form[field.id] = new Date().toISOString()
+        form[field.id] = todayAnswer(field.with_time === true)
       }
       // Handle matrix fields with prefill data, only if no value is set
       else if (field.type === 'matrix' && form[field.id] == null && field.prefill) {

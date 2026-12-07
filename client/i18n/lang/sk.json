@@ -18,8 +18,18 @@
         "password_label": "Heslo",
         "dateInput": {
             "select": "Vybrať dátum",
-            "selected": "Vybraný dátum: {date}",
-            "clear": "Vymazať dátum"
+            "clear": "Vymazať dátum",
+            "start": "začiatok",
+            "end": "koniec",
+            "dayPeriod": "AM alebo PM",
+            "incomplete": "Zadajte celý dátum.",
+            "incompleteTime": "Zadajte celý dátum a čas.",
+            "noSuchDate": "Tento dátum neexistuje.",
+            "noSuchTime": "Tento čas neexistuje.",
+            "noDayPeriod": "Vyberte AM alebo PM.",
+            "noPast": "Vyberte dnešný alebo neskorší dátum.",
+            "noFuture": "Vyberte dnešný alebo skorší dátum.",
+            "endBeforeStart": "Dátum konca nemôže byť pred dátumom začiatku."
         },
         "audioPlayer": {
             "play": "Prehrať",

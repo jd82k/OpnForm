@@ -10,6 +10,7 @@ import { useFormSubmission } from './useFormSubmission'
 import { useFormPayment } from './useFormPayment'
 import { useFormTimer } from './useFormTimer'
 import { usePendingSubmission } from '~/lib/forms/composables/usePendingSubmission.js'
+import { startFieldsAgain } from '~/lib/forms/field-problems.js'
 import { usePartialSubmission } from '~/composables/forms/usePartialSubmission.js'
 import { useIsIframe } from '~/composables/useIsIframe'
 import { useAmplitude } from '~/composables/useAmplitude'
@@ -211,6 +212,14 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
     const currentPageFields = structure.value.getPageFields(state.currentPage)
     const paymentBlock = structure.value.currentPagePaymentBlock.value
 
+    // An answer a field already knows is wrong (a date typed halfway) stops the form here.
+    const fieldProblem = validation.fieldProblemsError((currentPageFields || []).map(field => field?.id).filter(Boolean))
+    if (fieldProblem) {
+      useAlert().formValidationError(fieldProblem.data)
+      validation.onValidationFailure({ fieldGroups: structure.value.fieldGroups.value })
+      return false
+    }
+
     // Determine if this step requires validation via validation helper filtering
     const validatableFields = validation.filterValidatableFields(currentPageFields)
     const needsValidation = !!(strategy.value?.validation?.validateOnNextPage) && validatableFields.length > 0
@@ -279,6 +288,15 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
   const submit = async (submitOptions = {}) => {
     if (state.isProcessing || hasPendingFileUploads.value) {
         return Promise.reject('Processing')
+    }
+    // An answer a field already knows is wrong (a date typed halfway) is not sent.
+    const fieldProblem = validation.fieldProblemsError()
+    if (fieldProblem) {
+      validation.onValidationFailure({
+        fieldGroups: structure.value.fieldGroups.value,
+        setPageIndexCallback: (index) => { state.currentPage = index },
+      })
+      return Promise.reject(fieldProblem)
     }
     state.isProcessing = true
 
@@ -425,6 +443,7 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
 
     // Use resetAndFill with empty object to properly clear originalData and all fields
     form.resetAndFill({})    
+    startFieldsAgain(form)
     pendingSubmissionService?.clear()
     
     // Reinitialize the form to reapply URL parameters and default values
@@ -489,6 +508,9 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
     previousPage,
     submit,
     restart,
+    // For saving the answers some other way, such as the team editing a submission: the fields'
+    // own problems (a date typed halfway), shown on them, as an error shaped like the server's.
+    fieldProblemsError: () => validation.fieldProblemsError(),
 
     // Convenience Computed Getters for vForm state
     data: computed(() => form.data()),
