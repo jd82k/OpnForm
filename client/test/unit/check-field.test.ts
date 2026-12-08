@@ -71,7 +71,7 @@ describe('checking one field before Next', () => {
     const check = validation.checkField('born')
     setFieldProblem(form, 'born', 'Finish the date.')
     answer(null)
-    expect(await check).toBe(false)
+    expect(await check).toBeNull()
     expect(form.errors.all()).toEqual({ born: ['Finish the date.'] })
     setFieldProblem(form, 'born', null)
   })
@@ -108,7 +108,7 @@ describe('checking one field before Next', () => {
   it('leaves a date typed halfway to the field, without asking the server', async () => {
     const { form, validation } = setUp()
     setFieldProblem(form, 'born', 'Finish the date.')
-    expect(await validation.checkField('born')).toBe(false)
+    expect(await validation.checkField('born')).toBeNull()
     expect(requests).toEqual([])
   })
 })

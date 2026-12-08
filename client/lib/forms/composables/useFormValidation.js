@@ -181,8 +181,8 @@ export function useFormValidation(formConfig, form, managerState) {
     const check = (fieldChecks.get(fieldId) ?? 0) + 1
     fieldChecks.set(fieldId, check)
     const round = checksRound
-    // The field shows its own problem, such as a date typed halfway
-    if (hasOwnProblem(fieldId)) return false
+    // The field shows its own problem, such as a date typed halfway: not checked
+    if (hasOwnProblem(fieldId)) return null
     const answer = answerOf(fieldId)
     let errors = {}
     try {
@@ -196,7 +196,7 @@ export function useFormValidation(formConfig, form, managerState) {
       errors = error.data.errors
     }
     if (fieldChecks.get(fieldId) !== check || checksRound !== round || answerOf(fieldId) !== answer) return null
-    if (hasOwnProblem(fieldId)) return false
+    if (hasOwnProblem(fieldId)) return null
     const kept = Object.fromEntries(Object.entries(form.errors.all()).filter(([key]) => key !== fieldId))
     form.errors.set(errors[fieldId] ? { ...kept, [fieldId]: errors[fieldId] } : kept)
     return !errors[fieldId]
