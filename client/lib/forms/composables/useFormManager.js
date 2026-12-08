@@ -153,21 +153,24 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
   const fieldsNamed = computed(() => {
     const properties = toValue(config)?.properties ?? []
     const ids = properties.map(field => field.id).filter(id => typeof id === 'string' && id !== '')
-    const named = (json) => ids.filter(id => json.includes(id))
+    // An id as a value of its own (a question or variable named in a rule, or in a mention), not as a key or part of a word
+    const escaped = (id) => id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const asValue = (id) => new RegExp(`\\\\?"${escaped(id)}\\\\?"(?!\\s*:)`)
+    const named = (json) => ids.filter(id => asValue(id).test(json))
     const variables = (toValue(config)?.computed_variables ?? []).filter(variable => typeof variable?.id === 'string' && variable.id !== '')
     // A variable names the fields its formula names, and those of the variables it uses
     const byVariable = new Map(variables.map(variable => [variable.id, { json: JSON.stringify(variable), fields: new Set(named(JSON.stringify(variable))) }]))
     for (let round = 0; round < variables.length; round++) {
       let grew = false
       byVariable.forEach(({ json, fields }) => byVariable.forEach((other, id) => {
-        if (json.includes(id)) other.fields.forEach(field => { if (!fields.has(field)) { fields.add(field); grew = true } })
+        if (asValue(id).test(json)) other.fields.forEach(field => { if (!fields.has(field)) { fields.add(field); grew = true } })
       }))
       if (!grew) break
     }
     return new Map(properties.map(field => {
       const json = JSON.stringify(field)
       const found = new Set(named(json))
-      byVariable.forEach(({ fields }, id) => { if (json.includes(id)) fields.forEach(other => found.add(other)) })
+      byVariable.forEach(({ fields }, id) => { if (asValue(id).test(json)) fields.forEach(other => found.add(other)) })
       found.delete(field.id)
       return [field.id, [...found]]
     }))
