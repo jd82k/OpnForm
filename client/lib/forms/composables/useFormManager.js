@@ -148,12 +148,37 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
   // An unticked checkbox (false) is no answer yet: "must be accepted" waits for Next
   const isAnswered = (value) => value !== null && value !== undefined && value !== '' && value !== false && !(Array.isArray(value) && value.length === 0)
 
+  // The other fields each field's rules name (its validation, logic and option rules, also
+  // through the computed variables they use): whether its answer is right can depend on theirs
+  const fieldsNamed = computed(() => {
+    const properties = toValue(config)?.properties ?? []
+    const ids = properties.map(field => field.id).filter(id => typeof id === 'string' && id !== '')
+    const named = (json) => ids.filter(id => json.includes(id))
+    const variables = (toValue(config)?.computed_variables ?? []).filter(variable => typeof variable?.id === 'string' && variable.id !== '')
+    // A variable names the fields its formula names, and those of the variables it uses
+    const byVariable = new Map(variables.map(variable => [variable.id, { json: JSON.stringify(variable), fields: new Set(named(JSON.stringify(variable))) }]))
+    for (let round = 0; round < variables.length; round++) {
+      let grew = false
+      byVariable.forEach(({ json, fields }) => byVariable.forEach((other, id) => {
+        if (json.includes(id)) other.fields.forEach(field => { if (!fields.has(field)) { fields.add(field); grew = true } })
+      }))
+      if (!grew) break
+    }
+    return new Map(properties.map(field => {
+      const json = JSON.stringify(field)
+      const found = new Set(named(json))
+      byVariable.forEach(({ fields }, id) => { if (json.includes(id)) fields.forEach(other => found.add(other)) })
+      found.delete(field.id)
+      return [field.id, [...found]]
+    }))
+  })
+
   const checkFieldNow = async (fieldId) => {
     clearTimeout(checkTimers.get(fieldId))
     checkTimers.delete(fieldId)
     if (!checksAnswers() || state.isSubmitted) return
     const answer = answerOf(fieldId)
-    const right = await validation.checkField(fieldId)
+    const right = await validation.checkField(fieldId, fieldsNamed.value.get(fieldId) ?? [])
     // Not checked (the field shows its own problem, or the check failed or came too late):
     // leaving the field again checks it, even with the same answer
     if (right === null) {
@@ -202,9 +227,16 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
     watch(() => checkableFields().map(field => [field.id, field.type, JSON.stringify(form[field.id] ?? null)]), (answers, before) => {
       if (!checksAnswers()) return
       const was = new Map((before ?? []).map(([id, , answer]) => [id, answer]))
-      for (const [id, type, answer] of answers) {
-        if (!was.has(id) || was.get(id) === answer || !fieldsEntered.has(id)) continue
-        if (fieldsInError.has(id) || (type === 'date' && isAnswered(form[id]))) checkFieldSoon(id)
+      const changed = new Set(answers.filter(([id, , answer]) => was.has(id) && was.get(id) !== answer).map(([id]) => id))
+      for (const [id, type] of answers) {
+        if (!fieldsEntered.has(id)) continue
+        if (changed.has(id)) {
+          if (fieldsInError.has(id) || (type === 'date' && isAnswered(form[id]))) checkFieldSoon(id)
+        }
+        // A field already checked or in error, whose rules name a field that changed: check it again
+        else if ((fieldsInError.has(id) || checkedAnswers.has(id)) && (fieldsNamed.value.get(id) ?? []).some(other => changed.has(other))) {
+          checkFieldSoon(id)
+        }
       }
     })
     onBeforeUnmount(() => checkTimers.forEach(timer => clearTimeout(timer)))
