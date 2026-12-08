@@ -503,6 +503,54 @@ class FormLogicConditionChecker
         return $fieldDate >= $this->moment()->toDateString() && $fieldDate <= $this->moment()->addYears(1)->toDateString();
     }
 
+    /** Operators on the age in whole years a date answer gives, such as a date of birth, and how each compares */
+    private const AGE_OPERATORS = [
+        'age_equals' => '==',
+        'age_does_not_equal' => '!=',
+        'age_greater_than' => '>',
+        'age_less_than' => '<',
+        'age_greater_than_or_equal_to' => '>=',
+        'age_less_than_or_equal_to' => '<=',
+    ];
+
+    private function checkAge(array $condition, $fieldValue): bool
+    {
+        $age = self::ageOn($fieldValue, $this->moment());
+        $years = $condition['value'] ?? null;
+        if ($age === null || !is_numeric($years)) {
+            return false;
+        }
+        $years = (float) $years;
+
+        return match (self::AGE_OPERATORS[$condition['operator']]) {
+            '==' => $age == $years,
+            '!=' => $age != $years,
+            '>' => $age > $years,
+            '<' => $age < $years,
+            '>=' => $age >= $years,
+            '<=' => $age <= $years,
+        };
+    }
+
+    /**
+     * The age in whole years of someone born on a date answer's day, on the day it is at $moment where
+     * the answer was given: in the time zone it carries, or UTC without one. Keep in sync with ageOn in
+     * the browser's FormLogicConditionChecker.js. Someone born on 29 February is a year older from
+     * 1 March in other years. Null for anything but one valid date.
+     */
+    public static function ageOn(mixed $fieldValue, DateTimeInterface $moment): ?int
+    {
+        if (!is_string($fieldValue) || FormDateValue::timestamp($fieldValue) === null) {
+            return null;
+        }
+        $zone = preg_match('/(Z|[+-]\d{2}:\d{2})\z/', substr($fieldValue, 10), $match) && $match[1] !== 'Z' ? $match[1] : 'UTC';
+        $today = Carbon::instance($moment)->setTimezone($zone)->format('Y-m-d');
+        $born = substr($fieldValue, 0, 10);
+        $age = (int) substr($today, 0, 4) - (int) substr($born, 0, 4);
+
+        return substr($today, 5) < substr($born, 5) ? $age - 1 : $age;
+    }
+
     private function checkAtLeastXDaysAgo($condition, $fieldValue): bool
     {
         if (!$fieldValue || !$condition['value']) {
@@ -875,6 +923,9 @@ class FormLogicConditionChecker
                 'on_or_before' => $left <= $right,
                 'on_or_after' => $left >= $right,
             };
+        }
+        if (isset(self::AGE_OPERATORS[$propertyCondition['operator']])) {
+            return $this->checkAge($propertyCondition, $value);
         }
         switch ($propertyCondition['operator']) {
             case 'at_least_x_days_ago':

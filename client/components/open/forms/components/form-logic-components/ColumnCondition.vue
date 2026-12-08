@@ -153,8 +153,8 @@ export default {
           },
         )
       } else if (this.property.type === "date") {
-        // For date range operators, use number input instead of date input
-        if (["at_least_x_days_ago", "at_least_x_days_from_now", "within_past_x_days", "within_next_x_days"].includes(this.content.operator)) {
+        // Operators on a number of days or years take a number instead of a date
+        if (this.selectedOperator()?.format?.type === 'number') {
           componentData.component = "TextInput"
         }
       } else if (this.property.type === "checkbox") {
@@ -289,6 +289,12 @@ export default {
       if (this.property.type === 'date' && !this.supportsDateReference && this.dateReferenceId) {
         this.content.value = null
         this.dateValueMode = 'fixed'
+      }
+      // A date kept from a date operator is no number of days or years, and a number is no date
+      if (this.property.type === 'date' && ['number', 'date'].includes(operatorFormat?.type) && !this.dateReferenceId &&
+        this.content.value !== null && this.content.value !== undefined &&
+        (operatorFormat.type === 'number') !== /^\s*\d+(\.\d+)?\s*$/.test(String(this.content.value))) {
+        this.content.value = null
       }
 
       if (

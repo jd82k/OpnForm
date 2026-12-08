@@ -1,4 +1,4 @@
-import { compareDates } from './dateComparison.js'
+import { compareDates, dateTimestamp } from './dateComparison.js'
 import { currentTime } from './current-time.js'
 import { default as _isEqual } from "lodash/isEqual"
 
@@ -323,6 +323,40 @@ function checkNextYear(condition, fieldValue) {
   )
 }
 
+// Operators on the age in whole years a date answer gives, such as a date of birth, and how each compares
+const AGE_OPERATORS = {
+  age_equals: (age, years) => age === years,
+  age_does_not_equal: (age, years) => age !== years,
+  age_greater_than: (age, years) => age > years,
+  age_less_than: (age, years) => age < years,
+  age_greater_than_or_equal_to: (age, years) => age >= years,
+  age_less_than_or_equal_to: (age, years) => age <= years,
+}
+
+function checkAge(condition, fieldValue) {
+  const age = ageOn(fieldValue, currentTime())
+  const value = condition.value
+  const years = typeof value === 'number' || (typeof value === 'string' && value.trim() !== '') ? Number(value) : NaN
+  if (age === null || !Number.isFinite(years)) return false
+  return AGE_OPERATORS[condition.operator](age, years)
+}
+
+/**
+ * The age in whole years of someone born on a date answer's day, on the day it is at `moment` where
+ * the answer was given: in the time zone it carries, or UTC without one. Keep in sync with ageOn in
+ * the API's FormLogicConditionChecker.php. Someone born on 29 February is a year older from 1 March
+ * in other years. Null for anything but one valid date.
+ */
+export function ageOn(fieldValue, moment) {
+  if (typeof fieldValue !== 'string' || dateTimestamp(fieldValue) === null) return null
+  const zone = /([+-])(\d{2}):(\d{2})$/.exec(fieldValue.slice(10))
+  const offset = zone ? (zone[1] === '-' ? -1 : 1) * (Number(zone[2]) * 60 + Number(zone[3])) : 0
+  const today = new Date(moment.getTime() + offset * 60000).toISOString()
+  const born = fieldValue.slice(0, 10)
+  const age = Number(today.slice(0, 4)) - Number(born.slice(0, 4))
+  return today.slice(5, 10) < born.slice(5) ? age - 1 : age
+}
+
 function checkAtLeastXDaysAgo(condition, fieldValue) {
   if (!fieldValue || condition.value === null || condition.value === undefined || condition.value === '') return false
   const fieldDate = new Date(fieldValue)
@@ -517,6 +551,7 @@ function dateConditionMet(propertyCondition, value) {
   if (['equals', 'before', 'after', 'on_or_before', 'on_or_after'].includes(propertyCondition.operator)) {
     return compareDates(propertyCondition.operator, value, propertyCondition.value, propertyCondition.property_meta?.with_time ?? true)
   }
+  if (Object.hasOwn(AGE_OPERATORS, propertyCondition.operator)) return checkAge(propertyCondition, value)
   switch (propertyCondition.operator) {
     case 'at_least_x_days_ago':
       return checkAtLeastXDaysAgo(propertyCondition, value)

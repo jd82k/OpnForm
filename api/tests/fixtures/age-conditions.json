@@ -1,0 +1,296 @@
+[
+  {
+    "name": "19 on the birthday",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": "2008-03-15T00:00:00-07:00",
+    "operator": "age_greater_than_or_equal_to",
+    "value": 19,
+    "expected": true
+  },
+  {
+    "name": "18 the day before the birthday",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": "2008-03-16T00:00:00-07:00",
+    "operator": "age_greater_than_or_equal_to",
+    "value": 19,
+    "expected": false
+  },
+  {
+    "name": "a date with a time counts by its day",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": "2008-03-15T23:30:00-07:00",
+    "operator": "age_equals",
+    "value": 19,
+    "expected": true
+  },
+  {
+    "name": "the day where the answer was given, not in UTC",
+    "now": "2027-03-16T06:30:00Z",
+    "answer": "2008-03-16T00:00:00-07:00",
+    "operator": "age_equals",
+    "value": 18,
+    "expected": true
+  },
+  {
+    "name": "the same moment is the next day further east",
+    "now": "2027-03-16T06:30:00Z",
+    "answer": "2008-03-16T00:00:00+05:30",
+    "operator": "age_equals",
+    "value": 19,
+    "expected": true
+  },
+  {
+    "name": "a date without a time zone counts in UTC",
+    "now": "2027-03-16T06:30:00Z",
+    "answer": "2008-03-16",
+    "operator": "age_equals",
+    "value": 19,
+    "expected": true
+  },
+  {
+    "name": "born on 29 February, 28 February in another year",
+    "now": "2027-02-28T19:00:00Z",
+    "answer": "2008-02-29T00:00:00-08:00",
+    "operator": "age_equals",
+    "value": 18,
+    "expected": true
+  },
+  {
+    "name": "born on 29 February, a year older on 1 March",
+    "now": "2027-03-01T19:00:00Z",
+    "answer": "2008-02-29T00:00:00-08:00",
+    "operator": "age_equals",
+    "value": 19,
+    "expected": true
+  },
+  {
+    "name": "born on 29 February, 29 February again",
+    "now": "2028-02-29T19:00:00Z",
+    "answer": "2008-02-29T00:00:00-08:00",
+    "operator": "age_equals",
+    "value": 20,
+    "expected": true
+  },
+  {
+    "name": "31 December, a day before the birthday",
+    "now": "2026-12-31T19:00:00Z",
+    "answer": "2008-01-01T00:00:00-08:00",
+    "operator": "age_equals",
+    "value": 18,
+    "expected": true
+  },
+  {
+    "name": "19 age_equals 19",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": "2008-03-15T00:00:00-07:00",
+    "operator": "age_equals",
+    "value": 19,
+    "expected": true
+  },
+  {
+    "name": "19 age_equals 18",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": "2008-03-15T00:00:00-07:00",
+    "operator": "age_equals",
+    "value": 18,
+    "expected": false
+  },
+  {
+    "name": "19 age_does_not_equal 19",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": "2008-03-15T00:00:00-07:00",
+    "operator": "age_does_not_equal",
+    "value": 19,
+    "expected": false
+  },
+  {
+    "name": "19 age_does_not_equal 20",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": "2008-03-15T00:00:00-07:00",
+    "operator": "age_does_not_equal",
+    "value": 20,
+    "expected": true
+  },
+  {
+    "name": "19 age_greater_than 18",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": "2008-03-15T00:00:00-07:00",
+    "operator": "age_greater_than",
+    "value": 18,
+    "expected": true
+  },
+  {
+    "name": "19 age_greater_than 19",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": "2008-03-15T00:00:00-07:00",
+    "operator": "age_greater_than",
+    "value": 19,
+    "expected": false
+  },
+  {
+    "name": "19 age_less_than 20",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": "2008-03-15T00:00:00-07:00",
+    "operator": "age_less_than",
+    "value": 20,
+    "expected": true
+  },
+  {
+    "name": "19 age_less_than 19",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": "2008-03-15T00:00:00-07:00",
+    "operator": "age_less_than",
+    "value": 19,
+    "expected": false
+  },
+  {
+    "name": "19 age_greater_than_or_equal_to 20",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": "2008-03-15T00:00:00-07:00",
+    "operator": "age_greater_than_or_equal_to",
+    "value": 20,
+    "expected": false
+  },
+  {
+    "name": "19 age_less_than_or_equal_to 19",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": "2008-03-15T00:00:00-07:00",
+    "operator": "age_less_than_or_equal_to",
+    "value": 19,
+    "expected": true
+  },
+  {
+    "name": "19 age_less_than_or_equal_to 18",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": "2008-03-15T00:00:00-07:00",
+    "operator": "age_less_than_or_equal_to",
+    "value": 18,
+    "expected": false
+  },
+  {
+    "name": "years given as text",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": "2008-03-15T00:00:00-07:00",
+    "operator": "age_greater_than_or_equal_to",
+    "value": "19",
+    "expected": true
+  },
+  {
+    "name": "a date of birth still to come",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": "2027-04-01T00:00:00-07:00",
+    "operator": "age_less_than",
+    "value": 0,
+    "expected": true
+  },
+  {
+    "name": "not met for no answer",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": null,
+    "operator": "age_less_than",
+    "value": 200,
+    "expected": false
+  },
+  {
+    "name": "not met for no answer, even when not equal",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": null,
+    "operator": "age_does_not_equal",
+    "value": 19,
+    "expected": false
+  },
+  {
+    "name": "not met for an empty answer",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": "",
+    "operator": "age_less_than",
+    "value": 200,
+    "expected": false
+  },
+  {
+    "name": "not met for an empty answer, even when not equal",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": "",
+    "operator": "age_does_not_equal",
+    "value": 19,
+    "expected": false
+  },
+  {
+    "name": "not met for not a date",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": "yesterday",
+    "operator": "age_less_than",
+    "value": 200,
+    "expected": false
+  },
+  {
+    "name": "not met for not a date, even when not equal",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": "yesterday",
+    "operator": "age_does_not_equal",
+    "value": 19,
+    "expected": false
+  },
+  {
+    "name": "not met for a day that does not exist",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": "2008-02-30",
+    "operator": "age_less_than",
+    "value": 200,
+    "expected": false
+  },
+  {
+    "name": "not met for a day that does not exist, even when not equal",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": "2008-02-30",
+    "operator": "age_does_not_equal",
+    "value": 19,
+    "expected": false
+  },
+  {
+    "name": "not met for a date range",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": [
+      "2008-03-01",
+      "2008-03-02"
+    ],
+    "operator": "age_less_than",
+    "value": 200,
+    "expected": false
+  },
+  {
+    "name": "not met for a date range, even when not equal",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": [
+      "2008-03-01",
+      "2008-03-02"
+    ],
+    "operator": "age_does_not_equal",
+    "value": 19,
+    "expected": false
+  },
+  {
+    "name": "not met with no years",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": "2008-03-15T00:00:00-07:00",
+    "operator": "age_does_not_equal",
+    "value": null,
+    "expected": false
+  },
+  {
+    "name": "not met with empty years",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": "2008-03-15T00:00:00-07:00",
+    "operator": "age_does_not_equal",
+    "value": "",
+    "expected": false
+  },
+  {
+    "name": "not met with years that are not a number",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": "2008-03-15T00:00:00-07:00",
+    "operator": "age_does_not_equal",
+    "value": "nineteen",
+    "expected": false
+  }
+]

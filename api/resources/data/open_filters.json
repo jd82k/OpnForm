@@ -893,6 +893,42 @@
           "type": "number"
         }
       },
+      "age_equals": {
+        "expected_type": "number",
+        "format": {
+          "type": "number"
+        }
+      },
+      "age_does_not_equal": {
+        "expected_type": "number",
+        "format": {
+          "type": "number"
+        }
+      },
+      "age_greater_than": {
+        "expected_type": "number",
+        "format": {
+          "type": "number"
+        }
+      },
+      "age_less_than": {
+        "expected_type": "number",
+        "format": {
+          "type": "number"
+        }
+      },
+      "age_greater_than_or_equal_to": {
+        "expected_type": "number",
+        "format": {
+          "type": "number"
+        }
+      },
+      "age_less_than_or_equal_to": {
+        "expected_type": "number",
+        "format": {
+          "type": "number"
+        }
+      },
       "is_empty": {
         "expected_type": "boolean",
         "format": {
