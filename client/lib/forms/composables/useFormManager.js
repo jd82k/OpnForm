@@ -154,7 +154,12 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
     if (!checksAnswers() || state.isSubmitted) return
     const answer = answerOf(fieldId)
     const right = await validation.checkField(fieldId)
-    if (right === null) return
+    // Not checked (the field shows its own problem, or the check failed or came too late):
+    // leaving the field again checks it, even with the same answer
+    if (right === null) {
+      checkedAnswers.delete(fieldId)
+      return
+    }
     checkedAnswers.set(fieldId, answer)
     if (right) fieldsInError.delete(fieldId)
     else fieldsInError.add(fieldId)
@@ -167,11 +172,16 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
   /** The respondent went into a field. */
   const fieldEntered = (fieldId) => { fieldsEntered.add(fieldId) }
 
-  /** Forget the checks made, as the form starts again. */
-  const forgetChecks = () => {
+  /** Drop the field checks waiting or on their way, as Next, Submit or Restart take over. */
+  const dropChecks = () => {
     validation.dropFieldChecks()
     checkTimers.forEach(timer => clearTimeout(timer))
     checkTimers.clear()
+  }
+
+  /** Forget the checks made, as the form starts again. */
+  const forgetChecks = () => {
+    dropChecks()
     fieldsEntered.clear()
     fieldsInError.clear()
     checkedAnswers.clear()
@@ -307,7 +317,7 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
     try {
       // 1. Validate current page if needed
       if (needsValidation) {
-        validation.dropFieldChecks() // Next's result stands over field checks still on their way
+        dropChecks() // Next's result stands over field checks waiting or on their way
         await validation.validateCurrentPage(currentPageFields, strategy.value)
       }
 
@@ -370,7 +380,7 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
       return Promise.reject(fieldProblem)
     }
     state.isProcessing = true
-    validation.dropFieldChecks() // The submission's result stands over field checks on their way
+    dropChecks() // The submission's result stands over field checks waiting or on their way
 
     try {
       // Capture submission hash BEFORE stopSync: stopSync clears the in-memory hash map.
