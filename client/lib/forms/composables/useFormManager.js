@@ -248,8 +248,9 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
         if (changed.has(id)) {
           if (fieldsInError.has(id) || (type === 'date' && isAnswered(form[id]))) checkFieldSoon(id)
         }
-        // A field on this page already checked or in error, whose rules name a field that changed: check it again
-        else if (onPage.has(id) && (fieldsInError.has(id) || checkedAnswers.has(id)) && (fieldsNamed.value.get(id) ?? []).some(other => changed.has(other))) {
+        // A field on this page already checked, in error or waiting for a check, whose rules name a
+        // field that changed: check it again. (One question a page, as in the focused layout: none.)
+        else if (onPage.has(id) && (fieldsInError.has(id) || checkedAnswers.has(id) || checkTimers.has(id)) && (fieldsNamed.value.get(id) ?? []).some(other => changed.has(other))) {
           checkFieldSoon(id)
         }
       }
