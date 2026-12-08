@@ -4,8 +4,10 @@ import { fieldsHiddenByLogic } from './hidden-by-logic.js'
 /**
  * Each option of a select or multi-select, and its "Other" choice, is at any moment available,
  * closed (shown greyed out, with an optional note such as "Full") or hidden. Only available ones can
- * be chosen. An option starts in its default state and may have one logic rule: an option available
- * by default can be hidden or closed, a hidden one shown, a closed one opened.
+ * be chosen. An option starts in its default state and may have logic rules, each conditions and one
+ * action: hide, close, or open (show) the option. From the top, the first rule whose conditions are
+ * met decides; when none is, the option is in its default state. One rule is stored as an object
+ * ({conditions, actions}), as before rules could be several; several as a list of them.
  * Keep in sync with FormOptionStates in the API.
  *
  * An option may also have a capacity (FormOptionCapacity in the API): the API serves the form with
@@ -19,13 +21,9 @@ export const OPTION_AVAILABLE = 'available'
 export const OPTION_CLOSED = 'closed'
 export const OPTION_HIDDEN = 'hidden'
 
-// The actions a rule may take, by the option's default state, and the state each leads to
-export const OPTION_ACTIONS = {
-  [OPTION_AVAILABLE]: ['hide-option', 'close-option'],
-  [OPTION_HIDDEN]: ['show-option'],
-  [OPTION_CLOSED]: ['open-option'],
-}
-const ACTION_STATES = {
+// The actions a rule may take, and the state each leads to: show and open both make the option
+// available, show being the word for an option hidden by default
+export const OPTION_ACTION_STATES = {
   'hide-option': OPTION_HIDDEN,
   'close-option': OPTION_CLOSED,
   'show-option': OPTION_AVAILABLE,
@@ -58,17 +56,33 @@ export function defaultOptionState(option) {
   return OPTION_AVAILABLE
 }
 
+/** The option's rules, in order: its logic is one rule (an object) or a list of them. */
+export function optionRules(option) {
+  const logic = option?.logic
+  if (Array.isArray(logic)) return logic.filter(rule => rule !== null && typeof rule === 'object' && !Array.isArray(rule))
+  return logic !== null && typeof logic === 'object' ? [logic] : []
+}
+
+/** Whether the rule can take effect: it has conditions and an action. */
+function isComplete(rule) {
+  const conditions = rule?.conditions
+  const action = Array.isArray(rule?.actions) ? rule.actions[0] : undefined
+  return conditions !== null && typeof conditions === 'object'
+    && typeof action === 'string' && Object.prototype.hasOwnProperty.call(OPTION_ACTION_STATES, action)
+}
+
 /**
- * The option's state for these answers.
+ * The option's state for these answers: that of the first rule whose conditions are met, or its
+ * default state.
  * @param {Object} option - An option, or a field's other_option
  * @param {Object} data - The answers that count, with the computed variables' values
  * @param {Array} properties - The form's fields
  */
 export function optionState(option, data, properties = []) {
-  const state = defaultOptionState(option)
-  const action = option?.logic?.actions?.[0]
-  if (!option?.logic?.conditions || !OPTION_ACTIONS[state].includes(action)) return state
-  return conditionsMet(option.logic.conditions, data, properties) ? ACTION_STATES[action] : state
+  for (const rule of optionRules(option)) {
+    if (isComplete(rule) && conditionsMet(rule.conditions, data, properties)) return OPTION_ACTION_STATES[rule.actions[0]]
+  }
+  return defaultOptionState(option)
 }
 
 function fieldOptions(field) {
@@ -83,7 +97,7 @@ export function allowsOther(field) {
 /** Whether any option of the field, or its Other, may be anything but available. */
 export function hasOptionStates(field) {
   if (!SELECT_TYPES.includes(field?.type)) return false
-  const varies = option => defaultOptionState(option) !== OPTION_AVAILABLE || !!option?.logic?.conditions || option?.full === true
+  const varies = option => defaultOptionState(option) !== OPTION_AVAILABLE || optionRules(option).some(isComplete) || option?.full === true
   return fieldOptions(field).some(varies) || (allowsOther(field) && varies(field.other_option))
 }
 

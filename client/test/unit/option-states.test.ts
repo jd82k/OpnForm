@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { fieldOptionStates, hasOptionStates, settleOptionAnswers, unavailableAnswers } from '~/lib/forms/option-states'
+import { fieldOptionStates, hasOptionStates, optionRules, settleOptionAnswers, unavailableAnswers } from '~/lib/forms/option-states'
 import { evaluateComputedVariables } from '~/composables/components/useParseMention.js'
 
 const cases = JSON.parse(readFileSync(new URL('../../../api/tests/fixtures/form-option-states.json', import.meta.url), 'utf8'))
@@ -84,5 +84,53 @@ describe('settleOptionAnswers', () => {
   it('leaves the answers alone when no field has option states', () => {
     const values = { program: 'Summer' }
     expect(settleOptionAnswers([select('program', [{ name: 'Summer' }])], values)).toEqual({ values, removed: {} })
+  })
+})
+
+describe('several rules', () => {
+  it('reads one rule (an object) or a list of them, leaving out what is no rule', () => {
+    const rule = { conditions: condition('program', 'select', 'equals', 'Summer'), actions: ['hide-option'] }
+    expect(optionRules({ logic: rule })).toEqual([rule])
+    expect(optionRules({ logic: [rule, null, 'x', [rule], rule] })).toEqual([rule, rule])
+    expect(optionRules({})).toEqual([])
+    expect(optionRules({ logic: null })).toEqual([])
+  })
+
+  it('settles answers with the first rule met, again as answers are taken away', () => {
+    const properties = [
+      select('fee', [{ name: 'Early bird', default_state: 'closed' }, { name: 'Regular' }]),
+      select('plan', [
+        {
+          name: 'Two payments',
+          logic: [
+            { conditions: condition('fee', 'select', 'equals', 'Regular'), actions: ['open-option'] },
+            { conditions: condition('fee', 'select', 'is_empty', null), actions: ['hide-option'] },
+          ],
+        },
+        { name: 'In full' },
+      ]),
+    ]
+    const result = settleOptionAnswers(properties, { fee: 'Early bird', plan: 'Two payments' })
+    expect(result.values).toEqual({ fee: null, plan: null })
+    expect(result.removed).toEqual({ fee: ['Early bird'], plan: ['Two payments'] })
+    expect(settleOptionAnswers(properties, { fee: 'Regular', plan: 'Two payments' }).removed).toEqual({})
+  })
+
+  it('keeps a full option closed whatever its first rule met says', () => {
+    const field = select('program', [{
+      name: 'Full season',
+      full: true,
+      logic: [
+        { conditions: condition('program', 'select', 'is_empty', null), actions: ['open-option'] },
+        { conditions: condition('program', 'select', 'is_empty', null), actions: ['hide-option'] },
+      ],
+    }])
+    expect(fieldOptionStates(field, {}, [field]).options).toEqual({ 'Full season': 'closed' })
+    expect(fieldOptionStates(field, {}, [field], true).options).toEqual({ 'Full season': 'available' })
+  })
+
+  it('has option states only with a rule that can take effect', () => {
+    expect(hasOptionStates(select('size', [{ name: 'XL', logic: [{ conditions: null, actions: ['hide-option'] }] }]))).toBe(false)
+    expect(hasOptionStates(select('size', [{ name: 'XL', logic: [{ conditions: null, actions: [] }, { conditions: condition('size', 'select', 'is_empty', null), actions: ['hide-option'] }] }]))).toBe(true)
   })
 })

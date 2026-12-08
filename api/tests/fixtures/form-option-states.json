@@ -429,7 +429,7 @@
     }
   },
   {
-    "name": "an action that does not suit the default state is ignored",
+    "name": "a rule may take any action, whatever the default state",
     "properties": [
       {
         "id": "program",
@@ -498,7 +498,7 @@
       "size": {
         "options": {
           "S": "available",
-          "Kids": "hidden"
+          "Kids": "closed"
         },
         "other": null
       }
@@ -886,6 +886,836 @@
     },
     "unavailable": {
       "fee": []
+    }
+  },
+  {
+    "name": "an option with several rules, none met, is as it starts",
+    "properties": [
+      {
+        "id": "program",
+        "name": "program",
+        "type": "select",
+        "hidden": false,
+        "select": {
+          "options": [
+            {
+              "id": "Full season (discount)",
+              "name": "Full season (discount)"
+            },
+            {
+              "id": "Full season",
+              "name": "Full season",
+              "default_state": "hidden",
+              "logic": [
+                {
+                  "conditions": {
+                    "operatorIdentifier": "and",
+                    "children": [
+                      {
+                        "identifier": "current_date_time",
+                        "value": {
+                          "operator": "after",
+                          "property_meta": {
+                            "id": "current_date_time",
+                            "type": "current_date_time"
+                          },
+                          "value": "2027-03-31T23:59:00-07:00"
+                        }
+                      }
+                    ]
+                  },
+                  "actions": [
+                    "close-option"
+                  ]
+                },
+                {
+                  "conditions": {
+                    "operatorIdentifier": "and",
+                    "children": [
+                      {
+                        "identifier": "current_date_time",
+                        "value": {
+                          "operator": "after",
+                          "property_meta": {
+                            "id": "current_date_time",
+                            "type": "current_date_time"
+                          },
+                          "value": "2026-12-10T23:59:00-08:00"
+                        }
+                      }
+                    ]
+                  },
+                  "actions": [
+                    "show-option"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "now": "2026-12-10T12:00:00Z",
+    "values": {
+      "program": "Full season"
+    },
+    "states": {
+      "program": {
+        "options": {
+          "Full season (discount)": "available",
+          "Full season": "hidden"
+        },
+        "other": null
+      }
+    },
+    "unavailable": {
+      "program": [
+        "Full season"
+      ]
+    }
+  },
+  {
+    "name": "an option with several rules takes the first met: shown",
+    "properties": [
+      {
+        "id": "program",
+        "name": "program",
+        "type": "select",
+        "hidden": false,
+        "select": {
+          "options": [
+            {
+              "id": "Full season (discount)",
+              "name": "Full season (discount)"
+            },
+            {
+              "id": "Full season",
+              "name": "Full season",
+              "default_state": "hidden",
+              "logic": [
+                {
+                  "conditions": {
+                    "operatorIdentifier": "and",
+                    "children": [
+                      {
+                        "identifier": "current_date_time",
+                        "value": {
+                          "operator": "after",
+                          "property_meta": {
+                            "id": "current_date_time",
+                            "type": "current_date_time"
+                          },
+                          "value": "2027-03-31T23:59:00-07:00"
+                        }
+                      }
+                    ]
+                  },
+                  "actions": [
+                    "close-option"
+                  ]
+                },
+                {
+                  "conditions": {
+                    "operatorIdentifier": "and",
+                    "children": [
+                      {
+                        "identifier": "current_date_time",
+                        "value": {
+                          "operator": "after",
+                          "property_meta": {
+                            "id": "current_date_time",
+                            "type": "current_date_time"
+                          },
+                          "value": "2026-12-10T23:59:00-08:00"
+                        }
+                      }
+                    ]
+                  },
+                  "actions": [
+                    "show-option"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "now": "2026-12-15T20:00:00Z",
+    "values": {
+      "program": "Full season"
+    },
+    "states": {
+      "program": {
+        "options": {
+          "Full season (discount)": "available",
+          "Full season": "available"
+        },
+        "other": null
+      }
+    },
+    "unavailable": {
+      "program": []
+    }
+  },
+  {
+    "name": "an option with several rules takes the first met: closed, though the one below would show it",
+    "properties": [
+      {
+        "id": "program",
+        "name": "program",
+        "type": "select",
+        "hidden": false,
+        "select": {
+          "options": [
+            {
+              "id": "Full season (discount)",
+              "name": "Full season (discount)"
+            },
+            {
+              "id": "Full season",
+              "name": "Full season",
+              "default_state": "hidden",
+              "logic": [
+                {
+                  "conditions": {
+                    "operatorIdentifier": "and",
+                    "children": [
+                      {
+                        "identifier": "current_date_time",
+                        "value": {
+                          "operator": "after",
+                          "property_meta": {
+                            "id": "current_date_time",
+                            "type": "current_date_time"
+                          },
+                          "value": "2027-03-31T23:59:00-07:00"
+                        }
+                      }
+                    ]
+                  },
+                  "actions": [
+                    "close-option"
+                  ]
+                },
+                {
+                  "conditions": {
+                    "operatorIdentifier": "and",
+                    "children": [
+                      {
+                        "identifier": "current_date_time",
+                        "value": {
+                          "operator": "after",
+                          "property_meta": {
+                            "id": "current_date_time",
+                            "type": "current_date_time"
+                          },
+                          "value": "2026-12-10T23:59:00-08:00"
+                        }
+                      }
+                    ]
+                  },
+                  "actions": [
+                    "show-option"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "now": "2027-04-02T20:00:00Z",
+    "values": {
+      "program": "Full season"
+    },
+    "states": {
+      "program": {
+        "options": {
+          "Full season (discount)": "available",
+          "Full season": "closed"
+        },
+        "other": null
+      }
+    },
+    "unavailable": {
+      "program": [
+        "Full season"
+      ]
+    }
+  },
+  {
+    "name": "a rule above stops the rules below: a member keeps an early bird option",
+    "properties": [
+      {
+        "id": "member",
+        "name": "member",
+        "type": "select",
+        "hidden": false,
+        "select": {
+          "options": [
+            {
+              "id": "Yes",
+              "name": "Yes"
+            },
+            {
+              "id": "No",
+              "name": "No"
+            }
+          ]
+        }
+      },
+      {
+        "id": "fee",
+        "name": "fee",
+        "type": "select",
+        "hidden": false,
+        "select": {
+          "options": [
+            {
+              "id": "Early bird",
+              "name": "Early bird",
+              "logic": [
+                {
+                  "conditions": {
+                    "operatorIdentifier": "and",
+                    "children": [
+                      {
+                        "identifier": "member",
+                        "value": {
+                          "operator": "equals",
+                          "property_meta": {
+                            "id": "member",
+                            "type": "select"
+                          },
+                          "value": "Yes"
+                        }
+                      }
+                    ]
+                  },
+                  "actions": [
+                    "open-option"
+                  ]
+                },
+                {
+                  "conditions": {
+                    "operatorIdentifier": "and",
+                    "children": [
+                      {
+                        "identifier": "current_date_time",
+                        "value": {
+                          "operator": "on_or_after",
+                          "property_meta": {
+                            "id": "current_date_time",
+                            "type": "current_date_time"
+                          },
+                          "value": "2026-12-11T00:00:00-08:00"
+                        }
+                      }
+                    ]
+                  },
+                  "actions": [
+                    "close-option"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "Regular",
+              "name": "Regular"
+            }
+          ]
+        }
+      }
+    ],
+    "now": "2026-12-20T20:00:00Z",
+    "values": {
+      "member": "Yes",
+      "fee": "Early bird"
+    },
+    "states": {
+      "fee": {
+        "options": {
+          "Early bird": "available",
+          "Regular": "available"
+        },
+        "other": null
+      }
+    },
+    "unavailable": {
+      "fee": []
+    }
+  },
+  {
+    "name": "a rule above that is not met leaves it to the rules below",
+    "properties": [
+      {
+        "id": "member",
+        "name": "member",
+        "type": "select",
+        "hidden": false,
+        "select": {
+          "options": [
+            {
+              "id": "Yes",
+              "name": "Yes"
+            },
+            {
+              "id": "No",
+              "name": "No"
+            }
+          ]
+        }
+      },
+      {
+        "id": "fee",
+        "name": "fee",
+        "type": "select",
+        "hidden": false,
+        "select": {
+          "options": [
+            {
+              "id": "Early bird",
+              "name": "Early bird",
+              "logic": [
+                {
+                  "conditions": {
+                    "operatorIdentifier": "and",
+                    "children": [
+                      {
+                        "identifier": "member",
+                        "value": {
+                          "operator": "equals",
+                          "property_meta": {
+                            "id": "member",
+                            "type": "select"
+                          },
+                          "value": "Yes"
+                        }
+                      }
+                    ]
+                  },
+                  "actions": [
+                    "open-option"
+                  ]
+                },
+                {
+                  "conditions": {
+                    "operatorIdentifier": "and",
+                    "children": [
+                      {
+                        "identifier": "current_date_time",
+                        "value": {
+                          "operator": "on_or_after",
+                          "property_meta": {
+                            "id": "current_date_time",
+                            "type": "current_date_time"
+                          },
+                          "value": "2026-12-11T00:00:00-08:00"
+                        }
+                      }
+                    ]
+                  },
+                  "actions": [
+                    "close-option"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "Regular",
+              "name": "Regular"
+            }
+          ]
+        }
+      }
+    ],
+    "now": "2026-12-20T20:00:00Z",
+    "values": {
+      "member": "No",
+      "fee": "Early bird"
+    },
+    "states": {
+      "fee": {
+        "options": {
+          "Early bird": "closed",
+          "Regular": "available"
+        },
+        "other": null
+      }
+    },
+    "unavailable": {
+      "fee": [
+        "Early bird"
+      ]
+    }
+  },
+  {
+    "name": "rules without an action or conditions are skipped",
+    "properties": [
+      {
+        "id": "program",
+        "name": "program",
+        "type": "select",
+        "hidden": false,
+        "select": {
+          "options": [
+            {
+              "id": "Full season",
+              "name": "Full season"
+            },
+            {
+              "id": "Summer",
+              "name": "Summer"
+            }
+          ]
+        }
+      },
+      {
+        "id": "size",
+        "name": "size",
+        "type": "select",
+        "hidden": false,
+        "select": {
+          "options": [
+            {
+              "id": "S",
+              "name": "S"
+            },
+            {
+              "id": "XL",
+              "name": "XL",
+              "logic": [
+                {
+                  "conditions": {
+                    "operatorIdentifier": "and",
+                    "children": [
+                      {
+                        "identifier": "program",
+                        "value": {
+                          "operator": "equals",
+                          "property_meta": {
+                            "id": "program",
+                            "type": "select"
+                          },
+                          "value": "Summer"
+                        }
+                      }
+                    ]
+                  },
+                  "actions": []
+                },
+                {
+                  "conditions": null,
+                  "actions": [
+                    "close-option"
+                  ]
+                },
+                {
+                  "conditions": {
+                    "operatorIdentifier": "and",
+                    "children": [
+                      {
+                        "identifier": "program",
+                        "value": {
+                          "operator": "equals",
+                          "property_meta": {
+                            "id": "program",
+                            "type": "select"
+                          },
+                          "value": "Summer"
+                        }
+                      }
+                    ]
+                  },
+                  "actions": [
+                    "hide-option"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "values": {
+      "program": "Summer",
+      "size": "XL"
+    },
+    "states": {
+      "size": {
+        "options": {
+          "S": "available",
+          "XL": "hidden"
+        },
+        "other": null
+      }
+    },
+    "unavailable": {
+      "size": [
+        "XL"
+      ]
+    }
+  },
+  {
+    "name": "Other with several rules, and an option with a list of one rule",
+    "properties": [
+      {
+        "id": "program",
+        "name": "program",
+        "type": "select",
+        "hidden": false,
+        "select": {
+          "options": [
+            {
+              "id": "Full season",
+              "name": "Full season"
+            },
+            {
+              "id": "Summer",
+              "name": "Summer"
+            },
+            {
+              "id": "Kids",
+              "name": "Kids"
+            }
+          ]
+        }
+      },
+      {
+        "id": "role",
+        "name": "role",
+        "type": "multi_select",
+        "hidden": false,
+        "allow_creation": true,
+        "multi_select": {
+          "options": [
+            {
+              "id": "Paddler",
+              "name": "Paddler",
+              "logic": [
+                {
+                  "conditions": {
+                    "operatorIdentifier": "and",
+                    "children": [
+                      {
+                        "identifier": "program",
+                        "value": {
+                          "operator": "equals",
+                          "property_meta": {
+                            "id": "program",
+                            "type": "select"
+                          },
+                          "value": "Kids"
+                        }
+                      }
+                    ]
+                  },
+                  "actions": [
+                    "close-option"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "other_option": {
+          "default_state": "closed",
+          "logic": [
+            {
+              "conditions": {
+                "operatorIdentifier": "and",
+                "children": [
+                  {
+                    "identifier": "program",
+                    "value": {
+                      "operator": "equals",
+                      "property_meta": {
+                        "id": "program",
+                        "type": "select"
+                      },
+                      "value": "Kids"
+                    }
+                  }
+                ]
+              },
+              "actions": [
+                "hide-option"
+              ]
+            },
+            {
+              "conditions": {
+                "operatorIdentifier": "or",
+                "children": [
+                  {
+                    "identifier": "program",
+                    "value": {
+                      "operator": "equals",
+                      "property_meta": {
+                        "id": "program",
+                        "type": "select"
+                      },
+                      "value": "Summer"
+                    }
+                  },
+                  {
+                    "identifier": "program",
+                    "value": {
+                      "operator": "equals",
+                      "property_meta": {
+                        "id": "program",
+                        "type": "select"
+                      },
+                      "value": "Kids"
+                    }
+                  }
+                ]
+              },
+              "actions": [
+                "open-option"
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "values": {
+      "program": "Kids",
+      "role": [
+        "Paddler",
+        "Coach"
+      ]
+    },
+    "states": {
+      "role": {
+        "options": {
+          "Paddler": "closed"
+        },
+        "other": "hidden"
+      }
+    },
+    "unavailable": {
+      "role": [
+        "Paddler",
+        "Coach"
+      ]
+    }
+  },
+  {
+    "name": "Other with several rules: the second opens it when the first is not met",
+    "properties": [
+      {
+        "id": "program",
+        "name": "program",
+        "type": "select",
+        "hidden": false,
+        "select": {
+          "options": [
+            {
+              "id": "Full season",
+              "name": "Full season"
+            },
+            {
+              "id": "Summer",
+              "name": "Summer"
+            },
+            {
+              "id": "Kids",
+              "name": "Kids"
+            }
+          ]
+        }
+      },
+      {
+        "id": "role",
+        "name": "role",
+        "type": "multi_select",
+        "hidden": false,
+        "allow_creation": true,
+        "multi_select": {
+          "options": [
+            {
+              "id": "Paddler",
+              "name": "Paddler"
+            }
+          ]
+        },
+        "other_option": {
+          "default_state": "closed",
+          "logic": [
+            {
+              "conditions": {
+                "operatorIdentifier": "and",
+                "children": [
+                  {
+                    "identifier": "program",
+                    "value": {
+                      "operator": "equals",
+                      "property_meta": {
+                        "id": "program",
+                        "type": "select"
+                      },
+                      "value": "Kids"
+                    }
+                  }
+                ]
+              },
+              "actions": [
+                "hide-option"
+              ]
+            },
+            {
+              "conditions": {
+                "operatorIdentifier": "or",
+                "children": [
+                  {
+                    "identifier": "program",
+                    "value": {
+                      "operator": "equals",
+                      "property_meta": {
+                        "id": "program",
+                        "type": "select"
+                      },
+                      "value": "Summer"
+                    }
+                  },
+                  {
+                    "identifier": "program",
+                    "value": {
+                      "operator": "equals",
+                      "property_meta": {
+                        "id": "program",
+                        "type": "select"
+                      },
+                      "value": "Kids"
+                    }
+                  }
+                ]
+              },
+              "actions": [
+                "open-option"
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "values": {
+      "program": "Summer",
+      "role": [
+        "Coach"
+      ]
+    },
+    "states": {
+      "role": {
+        "options": {
+          "Paddler": "available"
+        },
+        "other": "available"
+      }
+    },
+    "unavailable": {
+      "role": []
     }
   }
 ]
