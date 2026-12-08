@@ -285,6 +285,8 @@ for (const partialSync of [true, false]) {
     await page.addInitScript(({ key, draft }) => localStorage.setItem(key, JSON.stringify(draft)), { key, draft })
     const submissions: Record<string, unknown>[] = []
     await page.route(`**/forms/${form.slug}/answer`, route => {
+      // A field's check on leaving it goes to the same address, as a Precognition request
+      if (route.request().headers()['precognition']) return route.fulfill({ status: 204 })
       submissions.push(route.request().postDataJSON())
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
         submission_id: 'saved-submission', submission_hash: 'saved-partial-hash',
@@ -387,6 +389,8 @@ for (const autoSubmit of [false, true]) {
 
     const submissions: Record<string, unknown>[] = []
     await page.route(`**/forms/${form.slug}/answer`, route => {
+      // A field's check on leaving it goes to the same address, as a Precognition request
+      if (route.request().headers()['precognition']) return route.fulfill({ status: 204 })
       submissions.push(route.request().postDataJSON())
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ submission_id: 'saved-submission' }) })
     })
