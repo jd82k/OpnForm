@@ -148,44 +148,54 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
   // An unticked checkbox (false) is no answer yet: "must be accepted" waits for Next
   const isAnswered = (value) => value !== null && value !== undefined && value !== '' && value !== false && !(Array.isArray(value) && value.length === 0)
 
-  // The other fields each field's rules name (its validation, logic and option rules, also
-  // through the computed variables they use): whether its answer is right can depend on theirs
+  // The other fields each field's rules name (its validation, logic and option rules), directly or
+  // through the fields and computed variables those name: whether its answer is right can depend
+  // on theirs (a field hidden by another's answer no longer counts in a third's rule)
   const fieldsNamed = computed(() => {
-    const properties = toValue(config)?.properties ?? []
-    const ids = properties.map(field => field.id).filter(id => typeof id === 'string' && id !== '')
-    // An id as a value of its own (a question or variable named in a rule, or in a mention), not as a key or part of a word
+    const properties = (toValue(config)?.properties ?? []).filter(field => typeof field?.id === 'string' && field.id !== '')
+    const variables = (toValue(config)?.computed_variables ?? []).filter(variable => typeof variable?.id === 'string' && variable.id !== '')
+    const fieldIds = new Set(properties.map(field => field.id))
+    const ids = [...fieldIds, ...variables.map(variable => variable.id)]
+    // In a field's settings an id is a value of its own (in a rule or a mention), not a key or part of a word
     const escaped = (id) => id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     const asValue = (id) => new RegExp(`\\\\?"${escaped(id)}\\\\?"(?!\\s*:)`)
-    const named = (json) => ids.filter(id => asValue(id).test(json))
-    const variables = (toValue(config)?.computed_variables ?? []).filter(variable => typeof variable?.id === 'string' && variable.id !== '')
-    // A variable names the fields its formula names, and those of the variables it uses
-    const byVariable = new Map(variables.map(variable => [variable.id, { json: JSON.stringify(variable), fields: new Set(named(JSON.stringify(variable))) }]))
-    for (let round = 0; round < variables.length; round++) {
-      let grew = false
-      byVariable.forEach(({ json, fields }) => byVariable.forEach((other, id) => {
-        if (asValue(id).test(json)) other.fields.forEach(field => { if (!fields.has(field)) { fields.add(field); grew = true } })
-      }))
-      if (!grew) break
-    }
-    return new Map(properties.map(field => {
+    const direct = new Map()
+    properties.forEach((field) => {
       const json = JSON.stringify(field)
-      const found = new Set(named(json))
-      byVariable.forEach(({ fields }, id) => { if (asValue(id).test(json)) fields.forEach(other => found.add(other)) })
-      found.delete(field.id)
-      return [field.id, [...found]]
+      direct.set(field.id, ids.filter(id => id !== field.id && asValue(id).test(json)))
+    })
+    // A formula names fields and variables as {id}
+    variables.forEach((variable) => {
+      const names = [...String(variable.formula ?? '').matchAll(/\{\s*([^}]+?)\s*\}/g)].map(match => match[1])
+      direct.set(variable.id, ids.filter(id => id !== variable.id && names.includes(id)))
+    })
+    return new Map(properties.map((field) => {
+      const seen = new Set([field.id])
+      const next = [...direct.get(field.id)]
+      while (next.length > 0) {
+        const id = next.pop()
+        if (seen.has(id)) continue
+        seen.add(id)
+        next.push(...(direct.get(id) ?? []))
+      }
+      return [field.id, [...seen].filter(id => id !== field.id && fieldIds.has(id))]
     }))
   })
 
+  const checkCalls = new Map()
   const checkFieldNow = async (fieldId) => {
     clearTimeout(checkTimers.get(fieldId))
     checkTimers.delete(fieldId)
     if (!checksAnswers() || state.isSubmitted) return
+    const call = (checkCalls.get(fieldId) ?? 0) + 1
+    checkCalls.set(fieldId, call)
     const answer = answerOf(fieldId)
     const right = await validation.checkField(fieldId, fieldsNamed.value.get(fieldId) ?? [])
     // Not checked (the field shows its own problem, or the check failed or came too late):
-    // leaving the field again checks it, even with the same answer
+    // leaving the field again checks it, even with the same answer. A newer check of the
+    // field, already back or still on its way, says what counts.
     if (right === null) {
-      checkedAnswers.delete(fieldId)
+      if (checkCalls.get(fieldId) === call) checkedAnswers.delete(fieldId)
       return
     }
     checkedAnswers.set(fieldId, answer)
@@ -231,13 +241,15 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
       if (!checksAnswers()) return
       const was = new Map((before ?? []).map(([id, , answer]) => [id, answer]))
       const changed = new Set(answers.filter(([id, , answer]) => was.has(id) && was.get(id) !== answer).map(([id]) => id))
+      if (changed.size === 0) return
+      const onPage = new Set((structure.value?.getPageFields?.(state.currentPage) ?? []).map(field => field?.id))
       for (const [id, type] of answers) {
         if (!fieldsEntered.has(id)) continue
         if (changed.has(id)) {
           if (fieldsInError.has(id) || (type === 'date' && isAnswered(form[id]))) checkFieldSoon(id)
         }
-        // A field already checked or in error, whose rules name a field that changed: check it again
-        else if ((fieldsInError.has(id) || checkedAnswers.has(id)) && (fieldsNamed.value.get(id) ?? []).some(other => changed.has(other))) {
+        // A field on this page already checked or in error, whose rules name a field that changed: check it again
+        else if (onPage.has(id) && (fieldsInError.has(id) || checkedAnswers.has(id)) && (fieldsNamed.value.get(id) ?? []).some(other => changed.has(other))) {
           checkFieldSoon(id)
         }
       }
