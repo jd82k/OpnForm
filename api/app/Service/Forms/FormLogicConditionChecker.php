@@ -515,7 +515,9 @@ class FormLogicConditionChecker
 
     private function checkAge(array $condition, $fieldValue): bool
     {
-        $age = self::ageOn($fieldValue, $this->moment());
+        // On the day the rule names (age_on), its missing parts taken from the day it is
+        $day = self::ageDay($condition['age_on'] ?? null, self::todayOf($fieldValue, $this->moment()));
+        $age = $day === null ? null : self::ageOnDay($fieldValue, $day);
         $years = $condition['value'] ?? null;
         if ($age === null || !is_numeric($years)) {
             return false;
@@ -540,15 +542,78 @@ class FormLogicConditionChecker
      */
     public static function ageOn(mixed $fieldValue, DateTimeInterface $moment): ?int
     {
+        $today = self::todayOf($fieldValue, $moment);
+
+        return $today === null ? null : self::ageOnDay($fieldValue, $today);
+    }
+
+    /**
+     * The day (Y-m-d) it is at $moment where a date answer was given: in the time zone it carries, or
+     * UTC without one. Null for anything but one valid date.
+     */
+    private static function todayOf(mixed $fieldValue, DateTimeInterface $moment): ?string
+    {
         if (!is_string($fieldValue) || FormDateValue::timestamp($fieldValue) === null) {
             return null;
         }
         $zone = preg_match('/(Z|[+-]\d{2}:\d{2})\z/', substr($fieldValue, 10), $match) && $match[1] !== 'Z' ? $match[1] : 'UTC';
-        $today = Carbon::instance($moment)->setTimezone($zone)->format('Y-m-d');
-        $born = substr($fieldValue, 0, 10);
-        $age = (int) substr($today, 0, 4) - (int) substr($born, 0, 4);
 
-        return substr($today, 5) < substr($born, 5) ? $age - 1 : $age;
+        return Carbon::instance($moment)->setTimezone($zone)->format('Y-m-d');
+    }
+
+    /**
+     * The day (Y-m-d) an age rule counts the age on. $on is the rule's age_on: nothing for $today;
+     * {year, month, day}, each a whole number or null, filled from the bottom up (a month needs a day,
+     * a year a month), its missing parts taken from $today and a day past the month's end counted as
+     * its last day; or a full date answer, as rules first stored it. Null for anything else, or
+     * without $today. Keep in sync with ageDay in the browser's FormLogicConditionChecker.js.
+     */
+    public static function ageDay(mixed $on, ?string $today): ?string
+    {
+        if ($today === null) {
+            return null;
+        }
+        if ($on === null || $on === '') {
+            return $today;
+        }
+        if (is_string($on)) {
+            return FormDateValue::timestamp($on) !== null ? substr($on, 0, 10) : null;
+        }
+        if (!is_array($on)) {
+            return null;
+        }
+        $parts = [];
+        foreach (['year' => 9999, 'month' => 12, 'day' => 31] as $part => $max) {
+            $value = $on[$part] ?? null;
+            if ($value !== null && (!(is_int($value) || (is_float($value) && floor($value) == $value)) || $value < 1 || $value > $max)) {
+                return null;
+            }
+            $parts[$part] = $value === null ? null : (int) $value;
+        }
+        if (($parts['year'] !== null && $parts['month'] === null) || ($parts['month'] !== null && $parts['day'] === null)) {
+            return null;
+        }
+        $year = $parts['year'] ?? (int) substr($today, 0, 4);
+        $month = $parts['month'] ?? (int) substr($today, 5, 2);
+        $leap = $year % 4 === 0 && ($year % 100 !== 0 || $year % 400 === 0);
+        $last = [31, $leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][$month - 1];
+
+        return sprintf('%04d-%02d-%02d', $year, $month, min($parts['day'] ?? (int) substr($today, 8, 2), $last));
+    }
+
+    /**
+     * The age in whole years of someone born on a date answer's day, on $day (Y-m-d). Keep in sync
+     * with ageOnDay in the browser's FormLogicConditionChecker.js. Null for anything but one valid date.
+     */
+    public static function ageOnDay(mixed $fieldValue, string $day): ?int
+    {
+        if (!is_string($fieldValue) || FormDateValue::timestamp($fieldValue) === null) {
+            return null;
+        }
+        $born = substr($fieldValue, 0, 10);
+        $age = (int) substr($day, 0, 4) - (int) substr($born, 0, 4);
+
+        return substr($day, 5) < substr($born, 5) ? $age - 1 : $age;
     }
 
     private function checkAtLeastXDaysAgo($condition, $fieldValue): bool

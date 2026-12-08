@@ -10,10 +10,11 @@ describe('conditions on the age a date of birth gives', () => {
     vi.useRealTimers()
   })
 
-  it.each(cases)('$name', ({ now, answer, operator, value, expected }) => {
+  it.each(cases)('$name', (testCase) => {
+    const { now, answer, operator, value, age_on, expected } = testCase
     vi.useFakeTimers({ now: new Date(now), toFake: ['Date'] })
     setServerTime(new Date().toISOString())
-    const condition = { value: { property_meta: { id: 'born', type: 'date' }, operator, value } }
+    const condition = { value: { property_meta: { id: 'born', type: 'date' }, operator, value, ...('age_on' in testCase ? { age_on } : {}) } }
     expect(conditionsMet(condition, { born: answer })).toBe(expected)
   })
 })

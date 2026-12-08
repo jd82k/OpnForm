@@ -71,6 +71,7 @@ function mountColumnCondition({
         TextInput: { name: 'TextInput', inheritAttrs: false, props: ['modelValue'], emits: ['update:modelValue'], template: '<input />' },
         PhoneInput: true,
         DateInput: true,
+        UInput: { template: '<input data-test="age-on" />', props: ['modelValue'] },
       },
     },
   })
@@ -196,6 +197,43 @@ describe('ColumnCondition date references', () => {
     expect(wrapper.vm.content.value).toBeNull()
     expect(wrapper.vm.inputComponentData.component).toBe('DateInput')
     wrapper.unmount()
+  })
+
+  it('counts an age on the day the year, month and day boxes give, empty for the day they submit', async () => {
+    const wrapper = mountDate()
+    wrapper.vm.content.operator = 'age_greater_than_or_equal_to'
+    wrapper.vm.content.value = 19
+    await flushPromises()
+    expect(wrapper.findAll('[data-test="age-on"]')).toHaveLength(3)
+    const last = () => wrapper.emitted('update:modelValue')!.at(-1)![0] as any
+    wrapper.vm.setAgeOnPart('day', '31')
+    wrapper.vm.setAgeOnPart('month', '12')
+    expect(last()).toMatchObject({ operator: 'age_greater_than_or_equal_to', value: 19, age_on: { year: null, month: 12, day: 31 } })
+    // The editor hands each emitted rule back as the new value
+    await wrapper.setProps({ modelValue: { ...last() } })
+    expect(wrapper.vm.ageOnPart('month')).toBe(12)
+    expect(wrapper.vm.ageOnPart('year')).toBe('')
+    // Another age operator keeps the day; emptying every box, or a date operator, drops it
+    wrapper.vm.content.operator = 'age_less_than'
+    await flushPromises()
+    expect(wrapper.vm.content.age_on).toEqual({ year: null, month: 12, day: 31 })
+    wrapper.vm.setAgeOnPart('month', '')
+    wrapper.vm.setAgeOnPart('day', '')
+    expect(last()).not.toHaveProperty('age_on')
+    wrapper.vm.setAgeOnPart('day', '1')
+    wrapper.vm.content.operator = 'on_or_after'
+    await flushPromises()
+    expect(wrapper.vm.content).not.toHaveProperty('age_on')
+    wrapper.unmount()
+  })
+
+  it('opens a rule stored with a full date in the three boxes', () => {
+    const saved = mountColumnCondition({
+      property: { id: 'born', name: 'Date of birth', type: 'date' } as any,
+      modelValue: { operator: 'age_greater_than_or_equal_to', value: 19, age_on: '2027-12-31T00:00:00-08:00' } as any,
+    })
+    expect(['year', 'month', 'day'].map(part => saved.vm.ageOnPart(part))).toEqual([2027, 12, 31])
+    saved.unmount()
   })
 
   it('names the age operators as staff read them', () => {

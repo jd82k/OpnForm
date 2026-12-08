@@ -292,5 +292,226 @@
     "operator": "age_does_not_equal",
     "value": "nineteen",
     "expected": false
+  },
+  {
+    "name": "age day: a full day: 19 on that day, born on the same day",
+    "now": "2026-12-08T19:00:00Z",
+    "answer": "2008-12-31T00:00:00-08:00",
+    "operator": "age_greater_than_or_equal_to",
+    "value": 19,
+    "age_on": {
+      "year": 2027,
+      "month": 12,
+      "day": 31
+    },
+    "expected": true
+  },
+  {
+    "name": "age day: a full day: 18 on that day, born the next day",
+    "now": "2026-12-08T19:00:00Z",
+    "answer": "2009-01-01T00:00:00-08:00",
+    "operator": "age_greater_than_or_equal_to",
+    "value": 19,
+    "age_on": {
+      "year": 2027,
+      "month": 12,
+      "day": 31
+    },
+    "expected": false
+  },
+  {
+    "name": "age day: a full day: the day is its own, not now's",
+    "now": "2030-01-15T19:00:00Z",
+    "answer": "2008-12-31T00:00:00-08:00",
+    "operator": "age_equals",
+    "value": 19,
+    "age_on": {
+      "year": 2027,
+      "month": 12,
+      "day": 31
+    },
+    "expected": true
+  },
+  {
+    "name": "age day: a month and day: 18 today but 19 on 31 December of this year",
+    "now": "2026-12-08T19:00:00Z",
+    "answer": "2007-12-20T00:00:00-08:00",
+    "operator": "age_greater_than_or_equal_to",
+    "value": 19,
+    "age_on": {
+      "year": null,
+      "month": 12,
+      "day": 31
+    },
+    "expected": true
+  },
+  {
+    "name": "age day: a month and day: 18 on 31 December of this year",
+    "now": "2026-12-08T19:00:00Z",
+    "answer": "2008-01-01T00:00:00-08:00",
+    "operator": "age_greater_than_or_equal_to",
+    "value": 19,
+    "age_on": {
+      "month": 12,
+      "day": 31
+    },
+    "expected": false
+  },
+  {
+    "name": "age day: a month and day: the year follows the year it is",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": "2008-06-01T00:00:00-07:00",
+    "operator": "age_greater_than_or_equal_to",
+    "value": 19,
+    "age_on": {
+      "month": 12,
+      "day": 31
+    },
+    "expected": true
+  },
+  {
+    "name": "age day: a month and day: the year where the answer was given",
+    "now": "2027-01-01T05:00:00Z",
+    "answer": "2007-12-31T00:00:00-08:00",
+    "operator": "age_equals",
+    "value": 19,
+    "age_on": {
+      "month": 12,
+      "day": 31
+    },
+    "expected": true
+  },
+  {
+    "name": "age day: a month and day: 29 February in a common year is 28 February",
+    "now": "2027-05-01T19:00:00Z",
+    "answer": "2008-02-29T00:00:00-08:00",
+    "operator": "age_equals",
+    "value": 18,
+    "age_on": {
+      "month": 2,
+      "day": 29
+    },
+    "expected": true
+  },
+  {
+    "name": "age day: a month and day: 29 February in a leap year",
+    "now": "2028-05-01T19:00:00Z",
+    "answer": "2008-02-29T00:00:00-08:00",
+    "operator": "age_equals",
+    "value": 20,
+    "age_on": {
+      "month": 2,
+      "day": 29
+    },
+    "expected": true
+  },
+  {
+    "name": "age day: a day: in the month it is",
+    "now": "2027-03-15T19:00:00Z",
+    "answer": "2008-03-10T00:00:00-07:00",
+    "operator": "age_greater_than_or_equal_to",
+    "value": 19,
+    "age_on": {
+      "day": 1
+    },
+    "expected": false
+  },
+  {
+    "name": "age day: a day: past the month's end is its last day",
+    "now": "2027-04-10T19:00:00Z",
+    "answer": "2008-04-30T00:00:00-07:00",
+    "operator": "age_equals",
+    "value": 19,
+    "age_on": {
+      "day": 31
+    },
+    "expected": true
+  },
+  {
+    "name": "age day: nothing: the day it is",
+    "now": "2026-12-08T19:00:00Z",
+    "answer": "2007-12-20T00:00:00-08:00",
+    "operator": "age_greater_than_or_equal_to",
+    "value": 19,
+    "age_on": {
+      "year": null,
+      "month": null,
+      "day": null
+    },
+    "expected": false
+  },
+  {
+    "name": "age day: an empty string: the day it is",
+    "now": "2026-12-08T19:00:00Z",
+    "answer": "2007-12-20T00:00:00-08:00",
+    "operator": "age_greater_than_or_equal_to",
+    "value": 19,
+    "age_on": "",
+    "expected": false
+  },
+  {
+    "name": "age day: a year without a month is not met",
+    "now": "2026-12-08T19:00:00Z",
+    "answer": "2000-01-01T00:00:00-08:00",
+    "operator": "age_greater_than_or_equal_to",
+    "value": 19,
+    "age_on": {
+      "year": 2027,
+      "day": 31
+    },
+    "expected": false
+  },
+  {
+    "name": "age day: a month without a day is not met",
+    "now": "2026-12-08T19:00:00Z",
+    "answer": "2000-01-01T00:00:00-08:00",
+    "operator": "age_greater_than_or_equal_to",
+    "value": 19,
+    "age_on": {
+      "month": 12
+    },
+    "expected": false
+  },
+  {
+    "name": "age day: month 13 is not met",
+    "now": "2026-12-08T19:00:00Z",
+    "answer": "2000-01-01T00:00:00-08:00",
+    "operator": "age_greater_than_or_equal_to",
+    "value": 19,
+    "age_on": {
+      "month": 13,
+      "day": 1
+    },
+    "expected": false
+  },
+  {
+    "name": "age day: a part that is not a whole number is not met",
+    "now": "2026-12-08T19:00:00Z",
+    "answer": "2000-01-01T00:00:00-08:00",
+    "operator": "age_greater_than_or_equal_to",
+    "value": 19,
+    "age_on": {
+      "month": 12,
+      "day": "31"
+    },
+    "expected": false
+  },
+  {
+    "name": "age day: a full date, as rules first stored it",
+    "now": "2026-12-08T19:00:00Z",
+    "answer": "2008-12-31T00:00:00-08:00",
+    "operator": "age_greater_than_or_equal_to",
+    "value": 19,
+    "age_on": "2027-12-31T00:00:00-08:00",
+    "expected": true
+  },
+  {
+    "name": "age day: an impossible full date is not met",
+    "now": "2026-12-08T19:00:00Z",
+    "answer": "2000-01-01T00:00:00-08:00",
+    "operator": "age_greater_than_or_equal_to",
+    "value": 19,
+    "age_on": "2027-02-30",
+    "expected": false
   }
 ]
