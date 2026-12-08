@@ -120,9 +120,16 @@ it('saves an age rule on a date of birth through the API', function () {
         'error_message' => 'You must be 19 or older.',
         'error_conditions' => ['conditions' => ['operatorIdentifier' => 'and', 'children' => [
             ['identifier' => 'born', 'value' => ['property_meta' => ['id' => 'born', 'type' => 'date'],
-                'operator' => 'age_greater_than_or_equal_to', 'value' => 19]],
+                'operator' => 'age_greater_than_or_equal_to', 'value' => '']],
         ]]],
     ];
+    $years = 'properties.0.validation.error_conditions.conditions.children.0.value.value';
+    $this->putJson(route('open.forms.update', $form->id), $payload)
+        ->assertUnprocessable()->assertJsonValidationErrors($years);
+    data_set($payload, $years, 'nineteen');
+    $this->putJson(route('open.forms.update', $form->id), $payload)
+        ->assertUnprocessable()->assertJsonValidationErrors($years);
+    data_set($payload, $years, 19);
     $this->putJson(route('open.forms.update', $form->id), $payload)->assertSuccessful();
     expect($form->fresh()->properties[0]['validation']['error_conditions']['conditions']['children'][0]['value']['operator'])
         ->toBe('age_greater_than_or_equal_to');

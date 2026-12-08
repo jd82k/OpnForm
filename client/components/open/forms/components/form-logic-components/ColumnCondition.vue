@@ -293,7 +293,7 @@ export default {
       // A date kept from a date operator is no number of days or years, and a number is no date
       if (this.property.type === 'date' && ['number', 'date'].includes(operatorFormat?.type) && !this.dateReferenceId &&
         this.content.value !== null && this.content.value !== undefined &&
-        (operatorFormat.type === 'number') !== /^\s*\d+(\.\d+)?\s*$/.test(String(this.content.value))) {
+        (operatorFormat.type === 'number') !== /^\s*-?\d+(\.\d+)?\s*$/.test(String(this.content.value))) {
         this.content.value = null
       }
 

@@ -85,6 +85,15 @@ class DateComparisonPropertyValidator implements PropertyValidatorInterface
             }
             return;
         }
+        if (is_array($conditionValue) && ($conditionValue['property_meta']['type'] ?? null) === 'date'
+            && str_starts_with((string) ($conditionValue['operator'] ?? ''), 'age_')) {
+            // An age is compared to a number of years; without one the rule is never met
+            $years = $conditionValue['value'] ?? null;
+            if (! is_numeric($years) && ! (is_string($years) && str_contains($years, 'mention-field-id'))) {
+                $errors[$path.'.value.value'] = 'Enter a number of years.';
+            }
+            return;
+        }
         if (! is_array($conditionValue) || ($conditionValue['property_meta']['type'] ?? null) !== 'date'
             || ! in_array($conditionValue['operator'] ?? null, ['equals', 'before', 'after', 'on_or_before', 'on_or_after'], true)) {
             return;
