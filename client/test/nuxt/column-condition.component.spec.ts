@@ -179,6 +179,33 @@ describe('ColumnCondition date references', () => {
     expect(wrapper.vm.inputComponentData.component).toBe('TextInput')
     wrapper.unmount()
   })
+
+  it('takes a number of years for an age, clearing a date kept from a date operator', async () => {
+    const wrapper = mountDate('2008-03-15T00:00:00-07:00')
+    wrapper.vm.content.operator = 'age_greater_than_or_equal_to'
+    await flushPromises()
+    expect(wrapper.vm.inputComponentData.component).toBe('TextInput')
+    expect(wrapper.vm.content.value).toBeNull()
+    expect(wrapper.vm.castContent({ value: '19' }).value).toBe(19)
+    wrapper.vm.content.value = 19
+    wrapper.vm.content.operator = 'age_less_than'
+    await flushPromises()
+    expect(wrapper.vm.content.value).toBe(19)
+    wrapper.vm.content.operator = 'on_or_after'
+    await flushPromises()
+    expect(wrapper.vm.content.value).toBeNull()
+    expect(wrapper.vm.inputComponentData.component).toBe('DateInput')
+    wrapper.unmount()
+  })
+
+  it('names the age operators as staff read them', () => {
+    const wrapper = mountDate()
+    expect(wrapper.vm.operators.map((operator: any) => operator.label)).toEqual(expect.arrayContaining([
+      'Age Equals', 'Age Does Not Equal', 'Age Greater Than', 'Age Less Than',
+      'Age Greater Than Or Equal To', 'Age Less Than Or Equal To',
+    ]))
+    wrapper.unmount()
+  })
 })
 
 describe('date condition time settings', () => {

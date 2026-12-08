@@ -83,3 +83,47 @@ it('does not trust submitted values for computed date references', function ($st
     [null, '2026-10-29', '2026-10-28', false],
     ['2026-10-30', '2026-10-31', null, true],
 ]);
+
+it('enforces an age on a date of birth on submission', function (string $born, bool $valid) {
+    \Carbon\Carbon::setTestNow(\Carbon\Carbon::parse('2027-03-15T19:00:00Z'));
+    $user = $this->actingAsProUser();
+    $workspace = $this->createUserWorkspace($user);
+    $form = $this->createForm($user, $workspace, ['properties' => [
+        ['id' => 'born', 'name' => 'Date of birth', 'type' => 'date', 'required' => true, 'validation' => [
+            'error_message' => 'You must be 19 or older.',
+            'error_conditions' => ['conditions' => ['operatorIdentifier' => 'and', 'children' => [
+                ['identifier' => 'born', 'value' => ['property_meta' => ['id' => 'born', 'type' => 'date'],
+                    'operator' => 'age_greater_than_or_equal_to', 'value' => 19]],
+            ]]],
+        ]],
+    ]]);
+    $response = $this->postJson(route('forms.answer', $form->slug), ['born' => $born]);
+    \Carbon\Carbon::setTestNow();
+    if ($valid) {
+        $response->assertSuccessful();
+    } else {
+        $response->assertUnprocessable()->assertJsonValidationErrors(['born' => 'You must be 19 or older.']);
+    }
+})->with([
+    ['2008-03-15T00:00:00-07:00', true],
+    ['2008-03-16T00:00:00-07:00', false],
+]);
+
+it('saves an age rule on a date of birth through the API', function () {
+    $user = $this->actingAsProUser();
+    $workspace = $this->createUserWorkspace($user);
+    $form = $this->createForm($user, $workspace, ['properties' => [
+        ['id' => 'born', 'name' => 'Date of birth', 'type' => 'date'],
+    ]]);
+    $payload = $form->toArray();
+    $payload['properties'][0]['validation'] = [
+        'error_message' => 'You must be 19 or older.',
+        'error_conditions' => ['conditions' => ['operatorIdentifier' => 'and', 'children' => [
+            ['identifier' => 'born', 'value' => ['property_meta' => ['id' => 'born', 'type' => 'date'],
+                'operator' => 'age_greater_than_or_equal_to', 'value' => 19]],
+        ]]],
+    ];
+    $this->putJson(route('open.forms.update', $form->id), $payload)->assertSuccessful();
+    expect($form->fresh()->properties[0]['validation']['error_conditions']['conditions']['children'][0]['value']['operator'])
+        ->toBe('age_greater_than_or_equal_to');
+});
