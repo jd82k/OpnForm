@@ -1212,7 +1212,8 @@ test("public submission preserves the redirect URL saved by the editor", async (
   }))
   let redirectData: { redirect?: boolean, redirect_url?: string } | undefined
   await page.route(`**/forms/${form.slug}/answer`, async (route) => {
-    if (route.request().method() !== "POST") {
+    // A field's check on leaving it goes to the same address, as a Precognition request
+    if (route.request().method() !== "POST" || route.request().headers()["precognition"]) {
       return route.continue()
     }
 
@@ -1226,7 +1227,8 @@ test("public submission preserves the redirect URL saved by the editor", async (
   await openPublicForm(page, form.slug)
   await fillFieldInput(page, "default_name", "Synthetic visitor")
   const responsePromise = page.waitForResponse((response) =>
-    response.url().endsWith(`/forms/${form.slug}/answer`) && response.request().method() === "POST",
+    response.url().endsWith(`/forms/${form.slug}/answer`) && response.request().method() === "POST"
+    && !response.request().headers()["precognition"],
   )
   await page.getByRole("button", { name: "Submit", exact: true }).click()
   const response = await responsePromise
@@ -1748,7 +1750,9 @@ test("checkbox initialization preserves answers when editing a stored submission
   await openPublicForm(page, form.slug)
   await page.waitForLoadState("networkidle")
   await fillFieldInput(page, "feedback", "Original answer")
-  const submitted = page.waitForResponse((response) => response.url().endsWith(`/forms/${form.slug}/answer`))
+  // Not a field's check on leaving it, which goes to the same address as a Precognition request
+  const submitted = page.waitForResponse((response) => response.url().endsWith(`/forms/${form.slug}/answer`)
+    && !response.request().headers()["precognition"])
   await page.getByRole("button", { name: /submit/i }).click()
   await expectSubmissionSuccess(page)
   const { submission_id: submissionId } = await (await submitted).json()
