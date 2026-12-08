@@ -44,12 +44,36 @@ describe('checking one field before Next', () => {
     expect(form.errors.all()).toEqual({ name: ['The name is too short.'], born: ['You must be 19 or older.'] })
   })
 
-  it('takes the error away once the answer is right', async () => {
+  it('takes the error away once the answer is right, but not those on parts of it', async () => {
     const { form, validation } = setUp()
-    form.errors.set({ born: ['You must be 19 or older.'], 'born.0': ['Nested.'], name: ['The name is too short.'] })
+    form.errors.set({ born: ['You must be 19 or older.'], 'born.0': ['Checked only on submit.'], name: ['The name is too short.'] })
     answers = [accept]
     expect(await validation.checkField('born')).toBe(true)
-    expect(form.errors.all()).toEqual({ name: ['The name is too short.'] })
+    expect(form.errors.all()).toEqual({ 'born.0': ['Checked only on submit.'], name: ['The name is too short.'] })
+  })
+
+  it('drops checks on their way when the whole page is checked', async () => {
+    const { form, validation } = setUp()
+    let answer: (value: unknown) => void = () => {}
+    answers = [() => new Promise((_, reject) => { answer = reject })]
+    const check = validation.checkField('born')
+    validation.dropFieldChecks()
+    answer(invalid({ born: ['You must be 19 or older.'] }))
+    expect(await check).toBeNull()
+    expect(form.errors.any()).toBe(false)
+  })
+
+  it('leaves the field its own problem when one came while the check was made', async () => {
+    const { form, validation } = setUp()
+    form.errors.set({ born: ['Finish the date.'] })
+    let answer: (value: unknown) => void = () => {}
+    answers = [() => new Promise((resolve) => { answer = resolve })]
+    const check = validation.checkField('born')
+    setFieldProblem(form, 'born', 'Finish the date.')
+    answer(null)
+    expect(await check).toBe(false)
+    expect(form.errors.all()).toEqual({ born: ['Finish the date.'] })
+    setFieldProblem(form, 'born', null)
   })
 
   it('shows nothing when the check cannot be made', async () => {

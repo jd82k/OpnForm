@@ -145,7 +145,8 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
   const answerOf = (fieldId) => JSON.stringify(form[fieldId] ?? null)
   const checksAnswers = () => mode.value === FormMode.LIVE && !!strategy.value?.validation?.validateOnNextPage
   const checkableFields = () => validation.filterValidatableFields(toValue(config)?.properties)
-  const isAnswered = (value) => value !== null && value !== undefined && value !== '' && !(Array.isArray(value) && value.length === 0)
+  // An unticked checkbox (false) is no answer yet: "must be accepted" waits for Next
+  const isAnswered = (value) => value !== null && value !== undefined && value !== '' && value !== false && !(Array.isArray(value) && value.length === 0)
 
   const checkFieldNow = async (fieldId) => {
     clearTimeout(checkTimers.get(fieldId))
@@ -168,6 +169,7 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
 
   /** Forget the checks made, as the form starts again. */
   const forgetChecks = () => {
+    validation.dropFieldChecks()
     checkTimers.forEach(timer => clearTimeout(timer))
     checkTimers.clear()
     fieldsEntered.clear()
@@ -305,6 +307,7 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
     try {
       // 1. Validate current page if needed
       if (needsValidation) {
+        validation.dropFieldChecks() // Next's result stands over field checks still on their way
         await validation.validateCurrentPage(currentPageFields, strategy.value)
       }
 
@@ -367,6 +370,7 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
       return Promise.reject(fieldProblem)
     }
     state.isProcessing = true
+    validation.dropFieldChecks() // The submission's result stands over field checks on their way
 
     try {
       // Capture submission hash BEFORE stopSync: stopSync clears the in-memory hash map.

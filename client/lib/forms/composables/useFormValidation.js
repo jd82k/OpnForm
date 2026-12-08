@@ -156,16 +156,23 @@ export function useFormValidation(formConfig, form, managerState) {
     return error
   }
 
-  // Each field's latest check by checkField, so that only the latest one shows
+  // Each field's latest check by checkField, so that only the latest one shows; and a count
+  // bumped when Next, Submit or Restart make the checks still on their way out of date
   const fieldChecks = new Map()
+  let checksRound = 0
   const answerOf = (fieldId) => JSON.stringify(formRef.value[fieldId] ?? null)
-  const isFieldKey = (fieldId, key) => key === fieldId || key.startsWith(`${fieldId}.`)
+  const hasOwnProblem = (fieldId) => Object.keys(fieldProblems(formRef.value, [fieldId])).length > 0
+
+  /** Ignore the results of the field checks on their way, as the whole page is checked or reset. */
+  const dropFieldChecks = () => { checksRound++ }
 
   /**
    * Check one field's answer with the server, as Next does, without waiting for Next: when the
-   * respondent leaves the field, or changes an answer that has an error. Its errors show on it,
-   * and the other fields' errors stay as they are. Nothing shows when the check can't be made,
-   * as Next checks again; nor when the answer changed while it was made, as that one gets checked.
+   * respondent leaves the field, or changes an answer that has an error. Its error shows on it,
+   * and the other errors stay as they are, also those on parts of its answer (such as one of its
+   * files): the server checks those only when the whole form is sent. Nothing shows when the
+   * check can't be made, as Next checks again; nor when it is out of date by the time it comes
+   * back (the answer changed, or a newer check, Next, Submit or Restart came since).
    * @param {String} fieldId
    * @returns {Promise<boolean|null>} Whether the answer is right; null when not checked.
    */
@@ -173,8 +180,9 @@ export function useFormValidation(formConfig, form, managerState) {
     const form = formRef.value
     const check = (fieldChecks.get(fieldId) ?? 0) + 1
     fieldChecks.set(fieldId, check)
+    const round = checksRound
     // The field shows its own problem, such as a date typed halfway
-    if (Object.keys(fieldProblems(form, [fieldId])).length > 0) return false
+    if (hasOwnProblem(fieldId)) return false
     const answer = answerOf(fieldId)
     let errors = {}
     try {
@@ -187,11 +195,11 @@ export function useFormValidation(formConfig, form, managerState) {
       if ((error?.status ?? error?.response?.status) !== 422 || !error?.data?.errors) return null
       errors = error.data.errors
     }
-    if (fieldChecks.get(fieldId) !== check || answerOf(fieldId) !== answer) return null
-    const found = Object.fromEntries(Object.entries(errors).filter(([key]) => isFieldKey(fieldId, key)))
-    const kept = Object.fromEntries(Object.entries(form.errors.all()).filter(([key]) => !isFieldKey(fieldId, key)))
-    form.errors.set({ ...kept, ...found })
-    return Object.keys(found).length === 0
+    if (fieldChecks.get(fieldId) !== check || checksRound !== round || answerOf(fieldId) !== answer) return null
+    if (hasOwnProblem(fieldId)) return false
+    const kept = Object.fromEntries(Object.entries(form.errors.all()).filter(([key]) => key !== fieldId))
+    form.errors.set(errors[fieldId] ? { ...kept, [fieldId]: errors[fieldId] } : kept)
+    return !errors[fieldId]
   }
 
   // --- Exposed API ---
@@ -199,6 +207,7 @@ export function useFormValidation(formConfig, form, managerState) {
     // Methods
     validateFields,
     checkField,
+    dropFieldChecks,
     fieldProblemsError,
     validateCurrentPage,
     validateSubmissionIfNotLastPage,
