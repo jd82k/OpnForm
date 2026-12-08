@@ -92,6 +92,10 @@ class DateComparisonPropertyValidator implements PropertyValidatorInterface
             if (! is_numeric($years) && ! (is_string($years) && str_contains($years, 'mention-field-id'))) {
                 $errors[$path.'.value.value'] = 'Enter a number of years.';
             }
+            // The day the age is counted on, if not the day it is: any day will do to check its shape
+            if (FormLogicConditionChecker::ageDay($conditionValue['age_on'] ?? null, '2000-01-01') === null) {
+                $errors[$path.'.value.age_on'] = 'Age counted on takes whole numbers (month 1 to 12, day 1 to 31), filled from the day up: a day, a month and a day, or a year, a month and a day.';
+            }
             return;
         }
         if (! is_array($conditionValue) || ($conditionValue['property_meta']['type'] ?? null) !== 'date'

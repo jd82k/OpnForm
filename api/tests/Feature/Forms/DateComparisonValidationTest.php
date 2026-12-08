@@ -130,7 +130,41 @@ it('saves an age rule on a date of birth through the API', function () {
     $this->putJson(route('open.forms.update', $form->id), $payload)
         ->assertUnprocessable()->assertJsonValidationErrors($years);
     data_set($payload, $years, 19);
+    $on = 'properties.0.validation.error_conditions.conditions.children.0.value.age_on';
+    foreach (['2027-02-30', ['year' => 2027, 'month' => null, 'day' => 31], ['month' => 12, 'day' => null], ['month' => 13, 'day' => 1]] as $bad) {
+        data_set($payload, $on, $bad);
+        $this->putJson(route('open.forms.update', $form->id), $payload)
+            ->assertUnprocessable()->assertJsonValidationErrors($on);
+    }
+    data_set($payload, $on, ['year' => null, 'month' => 12, 'day' => 31]);
     $this->putJson(route('open.forms.update', $form->id), $payload)->assertSuccessful();
-    expect($form->fresh()->properties[0]['validation']['error_conditions']['conditions']['children'][0]['value']['operator'])
-        ->toBe('age_greater_than_or_equal_to');
+    $saved = $form->fresh()->properties[0]['validation']['error_conditions']['conditions']['children'][0]['value'];
+    expect($saved['operator'])->toBe('age_greater_than_or_equal_to')
+        ->and($saved['age_on'])->toBe(['year' => null, 'month' => 12, 'day' => 31]);
 });
+
+it('enforces an age on 31 December of the year of submission', function (string $born, bool $valid) {
+    \Carbon\Carbon::setTestNow(\Carbon\Carbon::parse('2026-12-08T19:00:00Z'));
+    $user = $this->actingAsProUser();
+    $workspace = $this->createUserWorkspace($user);
+    $form = $this->createForm($user, $workspace, ['properties' => [
+        ['id' => 'born', 'name' => 'Date of birth', 'type' => 'date', 'required' => true, 'validation' => [
+            'error_message' => 'You must turn 19 this year.',
+            'error_conditions' => ['conditions' => ['operatorIdentifier' => 'and', 'children' => [
+                ['identifier' => 'born', 'value' => ['property_meta' => ['id' => 'born', 'type' => 'date'],
+                    'operator' => 'age_greater_than_or_equal_to', 'value' => 19, 'age_on' => ['month' => 12, 'day' => 31]]],
+            ]]],
+        ]],
+    ]]);
+    $response = $this->postJson(route('forms.answer', $form->slug), ['born' => $born]);
+    \Carbon\Carbon::setTestNow();
+    if ($valid) {
+        $response->assertSuccessful();
+    } else {
+        $response->assertUnprocessable()->assertJsonValidationErrors(['born' => 'You must turn 19 this year.']);
+    }
+})->with([
+    ['2007-12-31T00:00:00-08:00', true],
+    ['2007-01-01T00:00:00-08:00', true],
+    ['2008-01-01T00:00:00-08:00', false],
+]);

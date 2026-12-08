@@ -6,7 +6,7 @@ use Carbon\Carbon;
 
 uses(Tests\TestCase::class);
 
-function ageCondition(string $operator, mixed $value): array
+function ageCondition(string $operator, mixed $value, array $more = []): array
 {
     return [
         'identifier' => 'born',
@@ -14,6 +14,7 @@ function ageCondition(string $operator, mixed $value): array
             'operator' => $operator,
             'property_meta' => ['id' => 'born', 'type' => 'date'],
             'value' => $value,
+            ...$more,
         ],
     ];
 }
@@ -32,7 +33,7 @@ dataset('age conditions', function () {
 it('compares the age a date of birth gives, as the browser does', function (array $case) {
     Carbon::setTestNow(Carbon::parse($case['now']));
 
-    expect(FormLogicConditionChecker::conditionsMet(ageCondition($case['operator'], $case['value']), ['born' => $case['answer']]))
+    expect(FormLogicConditionChecker::conditionsMet(ageCondition($case['operator'], $case['value'], array_intersect_key($case, ['age_on' => true])), ['born' => $case['answer']]))
         ->toBe($case['expected']);
 })->with('age conditions');
 

@@ -334,7 +334,9 @@ const AGE_OPERATORS = {
 }
 
 function checkAge(condition, fieldValue) {
-  const age = ageOn(fieldValue, currentTime())
+  // On the day the rule names (age_on), its missing parts taken from the day it is
+  const day = ageDay(condition.age_on, todayOf(fieldValue, currentTime()))
+  const age = day === null ? null : ageOnDay(fieldValue, day)
   const value = condition.value
   const years = typeof value === 'number' || (typeof value === 'string' && value.trim() !== '') ? Number(value) : NaN
   if (age === null || !Number.isFinite(years)) return false
@@ -348,13 +350,57 @@ function checkAge(condition, fieldValue) {
  * in other years. Null for anything but one valid date.
  */
 export function ageOn(fieldValue, moment) {
+  const today = todayOf(fieldValue, moment)
+  return today === null ? null : ageOnDay(fieldValue, today)
+}
+
+/**
+ * The day (yyyy-MM-dd) it is at `moment` where a date answer was given: in the time zone it carries,
+ * or UTC without one. Null for anything but one valid date.
+ */
+function todayOf(fieldValue, moment) {
   if (typeof fieldValue !== 'string' || dateTimestamp(fieldValue) === null) return null
   const zone = /([+-])(\d{2}):(\d{2})$/.exec(fieldValue.slice(10))
   const offset = zone ? (zone[1] === '-' ? -1 : 1) * (Number(zone[2]) * 60 + Number(zone[3])) : 0
-  const today = new Date(moment.getTime() + offset * 60000).toISOString()
+  return new Date(moment.getTime() + offset * 60000).toISOString().slice(0, 10)
+}
+
+/**
+ * The day (yyyy-MM-dd) an age rule counts the age on. `on` is the rule's age_on: nothing for
+ * `today`; { year, month, day }, each a whole number or null, filled from the bottom up (a month
+ * needs a day, a year a month), its missing parts taken from `today` and a day past the month's end
+ * counted as its last day; or a full date answer, as rules first stored it. Null for anything else,
+ * or without `today`. Keep in sync with ageDay in the API's FormLogicConditionChecker.php.
+ */
+export function ageDay(on, today) {
+  if (today === null) return null
+  if (on === null || on === undefined || on === '') return today
+  if (typeof on === 'string') return dateTimestamp(on) !== null ? on.slice(0, 10) : null
+  if (typeof on !== 'object') return null
+  const parts = {}
+  for (const [part, max] of [['year', 9999], ['month', 12], ['day', 31]]) {
+    const value = on[part] ?? null
+    if (value !== null && (!Number.isInteger(value) || value < 1 || value > max)) return null
+    parts[part] = value
+  }
+  if ((parts.year !== null && parts.month === null) || (parts.month !== null && parts.day === null)) return null
+  const year = parts.year ?? Number(today.slice(0, 4))
+  const month = parts.month ?? Number(today.slice(5, 7))
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
+  const last = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]
+  const day = Math.min(parts.day ?? Number(today.slice(8, 10)), last)
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
+
+/**
+ * The age in whole years of someone born on a date answer's day, on `day` (yyyy-MM-dd). Keep in
+ * sync with ageOnDay in the API's FormLogicConditionChecker.php. Null for anything but one valid date.
+ */
+export function ageOnDay(fieldValue, day) {
+  if (typeof fieldValue !== 'string' || dateTimestamp(fieldValue) === null) return null
   const born = fieldValue.slice(0, 10)
-  const age = Number(today.slice(0, 4)) - Number(born.slice(0, 4))
-  return today.slice(5, 10) < born.slice(5) ? age - 1 : age
+  const age = Number(day.slice(0, 4)) - Number(born.slice(0, 4))
+  return day.slice(5) < born.slice(5) ? age - 1 : age
 }
 
 function checkAtLeastXDaysAgo(condition, fieldValue) {

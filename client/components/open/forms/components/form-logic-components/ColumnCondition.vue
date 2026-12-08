@@ -2,6 +2,7 @@
   <div
     v-if="content"
     class="flex items-center gap-2"
+    :class="{ 'flex-wrap': isAgeOperator }"
   >
     <!-- Operator Selection -->
     <USelectMenu
@@ -56,6 +57,27 @@
         margin-bottom=""
         @update:model-value="emitInput()"
       />
+      <!-- The day an age is counted on, on a line of its own: parts left empty, from the top down,
+           are those of the day the answer is given -->
+      <div
+        v-if="isAgeOperator"
+        class="flex basis-full items-center gap-2"
+      >
+        <span class="shrink-0 text-sm text-neutral-500">Age counted on</span>
+        <UInput
+          v-for="part in ['year', 'month', 'day']"
+          :key="part"
+          :model-value="ageOnPart(part)"
+          inputmode="numeric"
+          :placeholder="part.charAt(0).toUpperCase() + part.slice(1)"
+          :aria-label="'Age counted on: ' + part"
+          size="sm"
+          class="shrink-0"
+          :class="part === 'year' ? 'w-[64px]' : 'w-[56px]'"
+          @update:model-value="setAgeOnPart(part, $event)"
+        />
+        <span class="text-xs text-neutral-500">Empty: the day they submit</span>
+      </div>
     </template>
   </div>
 </template>
@@ -105,6 +127,9 @@ export default {
     },
     mentionComputedVariables() {
       return getMentionComputedVariables(this.formComputedVariables, this.property)
+    },
+    isAgeOperator() {
+      return this.property.type === 'date' && typeof this.content.operator === 'string' && this.content.operator.startsWith('age_')
     },
     supportsDateReference() {
       return this.property.type === 'date' && !this.property.date_range &&
@@ -245,6 +270,23 @@ export default {
   },
 
   methods: {
+    // A rule's day as { year, month, day }; rules first stored a full date
+    ageOnParts() {
+      const on = this.content.age_on
+      if (typeof on === 'string' && on !== '') return { year: Number(on.slice(0, 4)), month: Number(on.slice(5, 7)), day: Number(on.slice(8, 10)) }
+      return { year: on?.year ?? null, month: on?.month ?? null, day: on?.day ?? null }
+    },
+    ageOnPart(part) {
+      return this.ageOnParts()[part] ?? ''
+    },
+    setAgeOnPart(part, raw) {
+      const parts = this.ageOnParts()
+      const value = raw === '' || raw === null || raw === undefined ? null : Number(raw)
+      parts[part] = Number.isNaN(value) ? null : value
+      if (Object.values(parts).every(value => value === null)) delete this.content.age_on
+      else this.content.age_on = parts
+      this.emitInput()
+    },
     changeDateValueMode(mode) {
       this.dateValueMode = mode
       this.content.value = null
@@ -284,6 +326,11 @@ export default {
 
       const operator = this.selectedOperator()
       const operatorFormat = operator.format
+
+      // Only an age is counted on a day
+      if (!this.isAgeOperator && 'age_on' in this.content) {
+        delete this.content.age_on
+      }
 
       // Relative date operators expect a number of days, never a date reference.
       if (this.property.type === 'date' && !this.supportsDateReference && this.dateReferenceId) {
