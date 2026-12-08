@@ -129,6 +129,74 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
   }
 
   const validation = useFormValidation(config, form, state)
+
+  // --- Checking an answer before Next (respondents only) ---
+  // A field is checked when the respondent leaves it with an answer, and a date they type as soon
+  // as it is complete. Once a field has an error, it is checked again each time they change its
+  // answer, so the error goes as soon as the answer is right. Next and Submit check everything
+  // again anyway. Answers filled in for them (prefilled, restored, cleared by Restart) aren't checked.
+  const CHECK_DELAY = 600
+  // The fields the respondent went into
+  const fieldsEntered = new Set()
+  const fieldsInError = new Set()
+  const checkTimers = new Map()
+  // The answer each field was last checked with: leaving it again unchanged needs no new check
+  const checkedAnswers = new Map()
+  const answerOf = (fieldId) => JSON.stringify(form[fieldId] ?? null)
+  const checksAnswers = () => mode.value === FormMode.LIVE && !!strategy.value?.validation?.validateOnNextPage
+  const checkableFields = () => validation.filterValidatableFields(toValue(config)?.properties)
+  const isAnswered = (value) => value !== null && value !== undefined && value !== '' && !(Array.isArray(value) && value.length === 0)
+
+  const checkFieldNow = async (fieldId) => {
+    clearTimeout(checkTimers.get(fieldId))
+    checkTimers.delete(fieldId)
+    if (!checksAnswers() || state.isSubmitted) return
+    const answer = answerOf(fieldId)
+    const right = await validation.checkField(fieldId)
+    if (right === null) return
+    checkedAnswers.set(fieldId, answer)
+    if (right) fieldsInError.delete(fieldId)
+    else fieldsInError.add(fieldId)
+  }
+  const checkFieldSoon = (fieldId) => {
+    clearTimeout(checkTimers.get(fieldId))
+    checkTimers.set(fieldId, setTimeout(() => checkFieldNow(fieldId), CHECK_DELAY))
+  }
+
+  /** The respondent went into a field. */
+  const fieldEntered = (fieldId) => { fieldsEntered.add(fieldId) }
+
+  /** Forget the checks made, as the form starts again. */
+  const forgetChecks = () => {
+    checkTimers.forEach(timer => clearTimeout(timer))
+    checkTimers.clear()
+    fieldsEntered.clear()
+    fieldsInError.clear()
+    checkedAnswers.clear()
+  }
+
+  /** The respondent left a field: check its answer, if it has one. */
+  const fieldLeft = (fieldId) => {
+    if (!checksAnswers() || !checkableFields().some(field => field.id === fieldId)) return
+    if (checkedAnswers.get(fieldId) === answerOf(fieldId) && !checkTimers.has(fieldId)) return
+    if (isAnswered(form[fieldId]) || fieldsInError.has(fieldId)) checkFieldNow(fieldId)
+  }
+
+  if (import.meta.client) {
+    // Errors shown by Next or Submit count too: they go once the answer is right
+    watch(() => Object.keys(form.errors.all()), (keys) => {
+      keys.forEach(key => fieldsInError.add(key.split('.')[0]))
+    })
+    watch(() => checkableFields().map(field => [field.id, field.type, JSON.stringify(form[field.id] ?? null)]), (answers, before) => {
+      if (!checksAnswers()) return
+      const was = new Map((before ?? []).map(([id, , answer]) => [id, answer]))
+      for (const [id, type, answer] of answers) {
+        if (!was.has(id) || was.get(id) === answer || !fieldsEntered.has(id)) continue
+        if (fieldsInError.has(id) || (type === 'date' && isAnswered(form[id]))) checkFieldSoon(id)
+      }
+    })
+    onBeforeUnmount(() => checkTimers.forEach(timer => clearTimeout(timer)))
+  }
   const payment = useFormPayment(config, form)
   const submission = useFormSubmission(config, form, submissionAttribution.attribution)
 
@@ -444,6 +512,7 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
     // Use resetAndFill with empty object to properly clear originalData and all fields
     form.resetAndFill({})    
     startFieldsAgain(form)
+    forgetChecks()
     pendingSubmissionService?.clear()
     
     // Reinitialize the form to reapply URL parameters and default values
@@ -511,6 +580,8 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
     // For saving the answers some other way, such as the team editing a submission: the fields'
     // own problems (a date typed halfway), shown on them, as an error shaped like the server's.
     fieldProblemsError: () => validation.fieldProblemsError(),
+    fieldEntered, // The respondent went into a field
+    fieldLeft, // The respondent left a field: its answer is checked
 
     // Convenience Computed Getters for vForm state
     data: computed(() => form.data()),

@@ -77,6 +77,8 @@
             v-for="element in currentFields"
             :key="element.id"
             :class="getFieldWidthClasses(element.width)"
+            @focusin="formManager.fieldEntered?.(element.id)"
+            @focusout="fieldFocusOut($event, element)"
           >
             <VTransition name="fadeHeight">
               <open-form-field
@@ -229,6 +231,14 @@ const handleNextClick = () => {
     if (moved) scrollToPageTop()
     else emit('invalid')
   })
+}
+
+// Focus left a field for something outside it (not for another part of it, such as the month
+// after the day of a date, nor for a list it opened): its answer is checked
+const fieldFocusOut = (event, field) => {
+  const next = event.relatedTarget
+  if (next && (event.currentTarget.contains(next) || next.closest?.('[role="listbox"], [role="dialog"], [data-reka-popper-content-wrapper]'))) return
+  props.formManager.fieldLeft?.(field.id)
 }
 
 const hasPendingFileUploads = computed(() => props.formManager.hasPendingFileUploads?.value)
