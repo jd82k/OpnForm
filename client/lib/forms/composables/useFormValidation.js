@@ -1,5 +1,6 @@
 import { computed, toValue } from 'vue'
 import { fieldProblems } from '../field-problems.js'
+import { apiService } from '~/api'
 
 /**
  * @fileoverview Composable for handling form validation logic.
@@ -155,10 +156,49 @@ export function useFormValidation(formConfig, form, managerState) {
     return error
   }
 
+  // Each field's latest check by checkField, so that only the latest one shows
+  const fieldChecks = new Map()
+  const answerOf = (fieldId) => JSON.stringify(formRef.value[fieldId] ?? null)
+  const isFieldKey = (fieldId, key) => key === fieldId || key.startsWith(`${fieldId}.`)
+
+  /**
+   * Check one field's answer with the server, as Next does, without waiting for Next: when the
+   * respondent leaves the field, or changes an answer that has an error. Its errors show on it,
+   * and the other fields' errors stay as they are. Nothing shows when the check can't be made,
+   * as Next checks again; nor when the answer changed while it was made, as that one gets checked.
+   * @param {String} fieldId
+   * @returns {Promise<boolean|null>} Whether the answer is right; null when not checked.
+   */
+  const checkField = async (fieldId) => {
+    const form = formRef.value
+    const check = (fieldChecks.get(fieldId) ?? 0) + 1
+    fieldChecks.set(fieldId, check)
+    // The field shows its own problem, such as a date typed halfway
+    if (Object.keys(fieldProblems(form, [fieldId])).length > 0) return false
+    const answer = answerOf(fieldId)
+    let errors = {}
+    try {
+      await apiService.mutate(`/forms/${configRef.value.slug}/answer`, {
+        method: 'POST',
+        body: form.data(),
+        headers: { 'Precognition': true, 'Precognition-Validate-Only': fieldId },
+      })
+    } catch (error) {
+      if ((error?.status ?? error?.response?.status) !== 422 || !error?.data?.errors) return null
+      errors = error.data.errors
+    }
+    if (fieldChecks.get(fieldId) !== check || answerOf(fieldId) !== answer) return null
+    const found = Object.fromEntries(Object.entries(errors).filter(([key]) => isFieldKey(fieldId, key)))
+    const kept = Object.fromEntries(Object.entries(form.errors.all()).filter(([key]) => !isFieldKey(fieldId, key)))
+    form.errors.set({ ...kept, ...found })
+    return Object.keys(found).length === 0
+  }
+
   // --- Exposed API ---
   return {
     // Methods
     validateFields,
+    checkField,
     fieldProblemsError,
     validateCurrentPage,
     validateSubmissionIfNotLastPage,
