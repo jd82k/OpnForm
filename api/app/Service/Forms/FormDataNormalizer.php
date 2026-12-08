@@ -391,8 +391,9 @@ class FormDataNormalizer
 
     /**
      * Option rules (see FormOptionStates) are recovered like field logic: references are repaired, and
-     * a rule that is still broken, such as one on a field since deleted, is dropped. The option then
-     * stays in its default state.
+     * a rule that is still broken, such as one on a field since deleted, is dropped, the option's other
+     * rules kept. With no rule left the option stays in its default state; one rule left is stored as
+     * an object, as before rules could be several.
      *
      * @param  array<string, array{type: string}>  $references
      */
@@ -403,18 +404,41 @@ class FormDataNormalizer
             return $property;
         }
 
-        $recover = function (array $option, string $path) use ($property, $references, $context, $validator): array {
+        $recoverRule = function (mixed $rule, string $path, string $label) use ($property, $references, $context, $validator): mixed {
+            if (is_array($rule) && array_key_exists('conditions', $rule)) {
+                // An option rule may look at its own field, so its references are all repaired
+                $this->repairConditionReferences($rule['conditions'], null, $references);
+            }
+            $empty = $rule === null || $rule === []
+                || (is_array($rule) && ($rule['conditions'] ?? null) === null && ($rule['actions'] ?? []) === []);
+            if ($empty || $validator->optionSingleRuleErrors($rule, $path, $label, $property, $context) !== []) {
+                return null;
+            }
+
+            return $rule;
+        };
+
+        $recover = function (array $option, string $path) use ($recoverRule): array {
             if (! array_key_exists('logic', $option)) {
                 return $option;
             }
-            if (is_array($option['logic']) && array_key_exists('conditions', $option['logic'])) {
-                // An option rule may look at its own field, so its references are all repaired
-                $this->repairConditionReferences($option['logic']['conditions'], null, $references);
+            $logic = $option['logic'];
+            if (is_array($logic) && $logic !== [] && array_is_list($logic)) {
+                $kept = [];
+                foreach ($logic as $i => $rule) {
+                    $rule = $recoverRule($rule, "{$path}.logic.{$i}", 'Option rule');
+                    if ($rule !== null) {
+                        $kept[] = $rule;
+                    }
+                }
+                $logic = count($kept) > 1 ? $kept : ($kept[0] ?? null);
+            } else {
+                $logic = $recoverRule($logic, "{$path}.logic", 'Option rule');
             }
-            $empty = $option['logic'] === null || $option['logic'] === []
-                || (is_array($option['logic']) && ($option['logic']['conditions'] ?? null) === null && ($option['logic']['actions'] ?? []) === []);
-            if ($empty || $validator->optionRuleErrors($option, $path, $property, $context) !== []) {
+            if ($logic === null) {
                 unset($option['logic']);
+            } else {
+                $option['logic'] = $logic;
             }
 
             return $option;

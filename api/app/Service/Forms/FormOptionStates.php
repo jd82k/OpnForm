@@ -8,8 +8,10 @@ use DateTimeInterface;
 /**
  * Each option of a select or multi-select, and its "Other" choice, is at any moment available,
  * closed (shown greyed out, with an optional note such as "Full") or hidden. Only available ones can
- * be chosen. An option starts in its default state and may have one logic rule: an option available
- * by default can be hidden or closed, a hidden one shown, a closed one opened.
+ * be chosen. An option starts in its default state and may have logic rules, each conditions and one
+ * action: hide, close, or open (show) the option. From the top, the first rule whose conditions are
+ * met decides; when none is, the option is in its default state. One rule is stored as an object
+ * (conditions, actions), as before rules could be several; several as a list of them.
  * Keep in sync with client/lib/forms/option-states.js.
  */
 class FormOptionStates
@@ -20,14 +22,8 @@ class FormOptionStates
 
     public const HIDDEN = 'hidden';
 
-    /** The actions a rule may take, by the option's default state */
-    public const ACTIONS = [
-        self::AVAILABLE => ['hide-option', 'close-option'],
-        self::HIDDEN => ['show-option'],
-        self::CLOSED => ['open-option'],
-    ];
-
-    private const ACTION_STATES = [
+    /** The actions a rule may take, and the state each leads to: show and open both make the option available */
+    public const ACTION_STATES = [
         'hide-option' => self::HIDDEN,
         'close-option' => self::CLOSED,
         'show-option' => self::AVAILABLE,
@@ -50,16 +46,40 @@ class FormOptionStates
      */
     public static function optionState(mixed $option, array $values, Form $form, ?DateTimeInterface $now = null): string
     {
-        $state = self::defaultState($option);
-        $conditions = is_array($option) ? ($option['logic']['conditions'] ?? null) : null;
-        $action = is_array($option) ? ($option['logic']['actions'][0] ?? null) : null;
-        if (!is_array($conditions) || !in_array($action, self::ACTIONS[$state], true)) {
-            return $state;
+        foreach (self::rules($option) as $rule) {
+            if (self::isComplete($rule) && FormLogicConditionChecker::conditionsMetWithForm($rule['conditions'], $values, $form, $now)) {
+                return self::ACTION_STATES[$rule['actions'][0]];
+            }
         }
 
-        return FormLogicConditionChecker::conditionsMetWithForm($conditions, $values, $form, $now)
-            ? self::ACTION_STATES[$action]
-            : $state;
+        return self::defaultState($option);
+    }
+
+    /**
+     * The option's rules, in order: its logic is one rule (an object) or a list of them.
+     *
+     * @return array<int, array>
+     */
+    public static function rules(mixed $option): array
+    {
+        $logic = is_array($option) ? ($option['logic'] ?? null) : null;
+        if (!is_array($logic) || $logic === []) {
+            return [];
+        }
+        if (!array_is_list($logic)) {
+            return [$logic];
+        }
+
+        return array_values(array_filter($logic, fn ($rule) => is_array($rule) && ($rule === [] || !array_is_list($rule))));
+    }
+
+    /** Whether the rule can take effect: it has conditions and an action. */
+    private static function isComplete(array $rule): bool
+    {
+        $action = is_array($rule['actions'] ?? null) ? ($rule['actions'][0] ?? null) : null;
+
+        return is_array($rule['conditions'] ?? null)
+            && is_string($action) && array_key_exists($action, self::ACTION_STATES);
     }
 
     public static function options(array $property): array
@@ -82,7 +102,7 @@ class FormOptionStates
             return false;
         }
         $varies = fn ($option) => self::defaultState($option) !== self::AVAILABLE
-            || is_array(is_array($option) ? ($option['logic']['conditions'] ?? null) : null);
+            || array_filter(self::rules($option), fn ($rule) => self::isComplete($rule)) !== [];
 
         foreach (self::options($property) as $option) {
             if ($varies($option)) {
