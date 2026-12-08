@@ -1397,5 +1397,181 @@
     "hidden": [
       "race"
     ]
+  },
+  {
+    "name": "a field with several rules, the first met deciding, and a field that depends on it",
+    "properties": [
+      {
+        "id": "program",
+        "name": "Program",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "member",
+        "name": "Member",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "kit",
+        "name": "Kit size",
+        "type": "text",
+        "hidden": false,
+        "logic": [
+          {
+            "conditions": {
+              "operatorIdentifier": "and",
+              "children": [
+                {
+                  "identifier": "member",
+                  "value": {
+                    "operator": "equals",
+                    "property_meta": {
+                      "id": "member",
+                      "type": "text"
+                    },
+                    "value": "yes"
+                  }
+                }
+              ]
+            },
+            "actions": [
+              "show-block"
+            ]
+          },
+          {
+            "conditions": {
+              "operatorIdentifier": "and",
+              "children": [
+                {
+                  "identifier": "program",
+                  "value": {
+                    "operator": "equals",
+                    "property_meta": {
+                      "id": "program",
+                      "type": "text"
+                    },
+                    "value": "A"
+                  }
+                }
+              ]
+            },
+            "actions": [
+              "hide-block"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "colour",
+        "name": "Colour",
+        "type": "text",
+        "hidden": false,
+        "logic": {
+          "conditions": {
+            "operatorIdentifier": "and",
+            "children": [
+              {
+                "identifier": "kit",
+                "value": {
+                  "operator": "is_empty",
+                  "property_meta": {
+                    "id": "kit",
+                    "type": "text"
+                  }
+                }
+              }
+            ]
+          },
+          "actions": [
+            "hide-block"
+          ]
+        }
+      }
+    ],
+    "answers": {
+      "program": "A",
+      "member": "no",
+      "kit": "M",
+      "colour": "Red"
+    },
+    "hidden": [
+      "kit",
+      "colour"
+    ]
+  },
+  {
+    "name": "a field with several rules, a rule above keeping it shown",
+    "properties": [
+      {
+        "id": "program",
+        "name": "Program",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "member",
+        "name": "Member",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "kit",
+        "name": "Kit size",
+        "type": "text",
+        "hidden": false,
+        "logic": [
+          {
+            "conditions": {
+              "operatorIdentifier": "and",
+              "children": [
+                {
+                  "identifier": "member",
+                  "value": {
+                    "operator": "equals",
+                    "property_meta": {
+                      "id": "member",
+                      "type": "text"
+                    },
+                    "value": "yes"
+                  }
+                }
+              ]
+            },
+            "actions": [
+              "show-block"
+            ]
+          },
+          {
+            "conditions": {
+              "operatorIdentifier": "and",
+              "children": [
+                {
+                  "identifier": "program",
+                  "value": {
+                    "operator": "equals",
+                    "property_meta": {
+                      "id": "program",
+                      "type": "text"
+                    },
+                    "value": "A"
+                  }
+                }
+              ]
+            },
+            "actions": [
+              "hide-block"
+            ]
+          }
+        ]
+      }
+    ],
+    "answers": {
+      "program": "A",
+      "member": "yes",
+      "kit": "M"
+    },
+    "hidden": []
   }
 ]

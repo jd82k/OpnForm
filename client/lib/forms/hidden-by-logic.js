@@ -1,4 +1,4 @@
-import FormLogicPropertyResolver from './FormLogicPropertyResolver.js'
+import FormLogicPropertyResolver, { fieldLogicHasAction } from './FormLogicPropertyResolver.js'
 
 const has = (values, id) => Object.prototype.hasOwnProperty.call(values, id)
 
@@ -16,8 +16,7 @@ function without(values, ids) {
 export function carriesHiddenValue(field) {
   if (!field?.hidden) return false
   if (field.generates_uuid || field.generates_auto_increment_id) return true
-  const actions = field.logic?.actions
-  return !(Array.isArray(actions) && actions.includes('show-block'))
+  return !fieldLogicHasAction(field, 'show-block')
 }
 
 /**
