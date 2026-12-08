@@ -160,7 +160,7 @@ export function useFormValidation(formConfig, form, managerState) {
   // bumped when Next, Submit or Restart make the checks still on their way out of date
   const fieldChecks = new Map()
   let checksRound = 0
-  const answerOf = (fieldId) => JSON.stringify(formRef.value[fieldId] ?? null)
+  const answersOf = (fieldIds) => JSON.stringify(fieldIds.map(id => formRef.value[id] ?? null))
   const hasOwnProblem = (fieldId) => Object.keys(fieldProblems(formRef.value, [fieldId])).length > 0
 
   /** Ignore the results of the field checks on their way, as the whole page is checked or reset. */
@@ -172,18 +172,19 @@ export function useFormValidation(formConfig, form, managerState) {
    * and the other errors stay as they are, also those on parts of its answer (such as one of its
    * files): the server checks those only when the whole form is sent. Nothing shows when the
    * check can't be made, as Next checks again; nor when it is out of date by the time it comes
-   * back (the answer changed, or a newer check, Next, Submit or Restart came since).
+   * back (its answer or one its rules name changed, or a newer check, Next, Submit or Restart came since).
    * @param {String} fieldId
+   * @param {String[]} related The other fields its rules name: a change to them also makes it out of date.
    * @returns {Promise<boolean|null>} Whether the answer is right; null when not checked.
    */
-  const checkField = async (fieldId) => {
+  const checkField = async (fieldId, related = []) => {
     const form = formRef.value
     const check = (fieldChecks.get(fieldId) ?? 0) + 1
     fieldChecks.set(fieldId, check)
     const round = checksRound
     // The field shows its own problem, such as a date typed halfway: not checked
     if (hasOwnProblem(fieldId)) return null
-    const answer = answerOf(fieldId)
+    const answers = answersOf([fieldId, ...related])
     let errors = {}
     try {
       await apiService.mutate(`/forms/${configRef.value.slug}/answer`, {
@@ -195,7 +196,7 @@ export function useFormValidation(formConfig, form, managerState) {
       if ((error?.status ?? error?.response?.status) !== 422 || !error?.data?.errors) return null
       errors = error.data.errors
     }
-    if (fieldChecks.get(fieldId) !== check || checksRound !== round || answerOf(fieldId) !== answer) return null
+    if (fieldChecks.get(fieldId) !== check || checksRound !== round || answersOf([fieldId, ...related]) !== answers) return null
     if (hasOwnProblem(fieldId)) return null
     const kept = Object.fromEntries(Object.entries(form.errors.all()).filter(([key]) => key !== fieldId))
     form.errors.set(errors[fieldId] ? { ...kept, [fieldId]: errors[fieldId] } : kept)

@@ -52,6 +52,17 @@ describe('checking one field before Next', () => {
     expect(form.errors.all()).toEqual({ 'born.0': ['Checked only on submit.'], name: ['The name is too short.'] })
   })
 
+  it('drops a check when a field its rules name changes while it is made', async () => {
+    const { form, validation } = setUp()
+    let answer: (value: unknown) => void = () => {}
+    answers = [() => new Promise((_, reject) => { answer = reject })]
+    const check = validation.checkField('born', ['name'])
+    form.name = 'Samantha'
+    answer(invalid({ born: ['Must match the name.'] }))
+    expect(await check).toBeNull()
+    expect(form.errors.any()).toBe(false)
+  })
+
   it('drops checks on their way when the whole page is checked', async () => {
     const { form, validation } = setUp()
     let answer: (value: unknown) => void = () => {}
