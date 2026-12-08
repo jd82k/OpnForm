@@ -343,33 +343,24 @@ class FormDataNormalizer
                 continue;
             }
 
-            $conditions = $property['logic']['conditions'] ?? null;
-            $actions = $property['logic']['actions'] ?? [];
-            if ($conditions === null && $actions === []) {
+            // One rule (an object) or a list of them: each is recovered on its own, and a list left
+            // with one rule is stored as that rule, as before rules could be several
+            $isList = $property['logic'] !== [] && array_is_list($property['logic']);
+            $kept = [];
+            foreach ($isList ? $property['logic'] : [$property['logic']] as $i => $rule) {
+                $rule = $this->recoverFieldRule($rule, $isList ? "logic.{$i}" : 'logic', $isList, $property, $references, $context, $validator);
+                if ($rule !== null) {
+                    $kept[] = $rule;
+                }
+            }
+            // A rule left alone may only take the actions one rule can (see allowedActionsFor)
+            if ($isList && count($kept) === 1) {
+                $kept = array_filter([$this->recoverFieldRule($kept[0], 'logic', false, $property, $references, $context, $validator)]);
+            }
+            if ($kept === []) {
                 unset($property['logic']);
-
-                continue;
-            }
-
-            if (array_key_exists('conditions', $property['logic'])) {
-                $this->repairConditionReferences(
-                    $property['logic']['conditions'],
-                    $property['id'] ?? null,
-                    $references,
-                );
-            }
-
-            if (is_array($property['logic']['actions'] ?? null)) {
-                $allowedActions = LogicPropertyValidator::allowedActionsFor($property);
-                $property['logic']['actions'] = collect($property['logic']['actions'])
-                    ->filter(fn ($action) => is_string($action) && in_array($action, $allowedActions, true))
-                    ->unique()
-                    ->values()
-                    ->all();
-            }
-
-            if ($validator->validateFieldLogic($property, $context) !== []) {
-                unset($property['logic']);
+            } else {
+                $property['logic'] = count($kept) > 1 ? $kept : $kept[0];
             }
         }
         unset($property);
@@ -382,6 +373,47 @@ class FormDataNormalizer
         unset($property);
 
         return $properties;
+    }
+
+    /**
+     * A field's logic rule with its references repaired and the actions the field cannot take left
+     * out, or null when it is empty or still broken.
+     *
+     * @param  array<string, array{type: string}>  $references
+     */
+    private function recoverFieldRule(mixed $rule, string $path, bool $several, array $property, array $references, array $context, LogicPropertyValidator $validator): ?array
+    {
+        if (! is_array($rule)) {
+            return null;
+        }
+        $conditions = $rule['conditions'] ?? null;
+        $actions = $rule['actions'] ?? [];
+        if ($conditions === null && $actions === []) {
+            return null;
+        }
+
+        if (array_key_exists('conditions', $rule)) {
+            $this->repairConditionReferences($rule['conditions'], $property['id'] ?? null, $references);
+        }
+
+        if (is_array($rule['actions'] ?? null)) {
+            $allowedActions = LogicPropertyValidator::allowedActionsFor($property, $several);
+            $rule['actions'] = collect($rule['actions'])
+                ->filter(fn ($action) => is_string($action) && in_array($action, $allowedActions, true))
+                ->unique()
+                ->values()
+                ->all();
+            // Of two actions that undo each other, keep the one that changes the field's setting,
+            // the one a rule could take before rules could be several
+            foreach (['hidden' => ['hide-block', 'show-block'], 'required' => ['require-answer', 'make-it-optional'], 'disabled' => ['disable-block', 'enable-block']] as $setting => [$on, $off]) {
+                if (in_array($on, $rule['actions'], true) && in_array($off, $rule['actions'], true)) {
+                    $keep = ($property[$setting] ?? false) ? $on : $off;
+                    $rule['actions'] = array_values(array_filter($rule['actions'], fn ($action) => $action !== $keep));
+                }
+            }
+        }
+
+        return $validator->fieldRuleErrors($rule, $path, $property, $context, $several) === [] ? $rule : null;
     }
 
     /**

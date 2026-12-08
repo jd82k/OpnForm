@@ -24,27 +24,28 @@ class DateComparisonPropertyValidator implements PropertyValidatorInterface
         }
         $errors = [];
         $paths = [
-            'logic.conditions' => $property['logic']['conditions'] ?? null,
             'validation.error_conditions.conditions' => $property['validation']['error_conditions']['conditions'] ?? null,
         ];
+        // The conditions of each logic rule: a field's or an option's logic is one rule or a list of them
+        $addRules = function (mixed $target, string $prefix) use (&$paths) {
+            $logic = is_array($target) ? ($target['logic'] ?? null) : null;
+            if (is_array($logic) && $logic !== [] && array_is_list($logic)) {
+                foreach ($logic as $r => $rule) {
+                    $paths["{$prefix}logic.{$r}.conditions"] = is_array($rule) ? ($rule['conditions'] ?? null) : null;
+                }
+            } else {
+                $paths["{$prefix}logic.conditions"] = is_array($logic) ? ($logic['conditions'] ?? null) : null;
+            }
+        };
+        $addRules($property, '');
         // The rules of a select's options and of its Other (see FormOptionStates)
         $type = $property['type'] ?? null;
         if (in_array($type, ['select', 'multi_select'], true)) {
-            $addRules = function (mixed $option, string $path) use (&$paths) {
-                $logic = is_array($option) ? ($option['logic'] ?? null) : null;
-                if (is_array($logic) && $logic !== [] && array_is_list($logic)) {
-                    foreach ($logic as $r => $rule) {
-                        $paths["{$path}.logic.{$r}.conditions"] = is_array($rule) ? ($rule['conditions'] ?? null) : null;
-                    }
-                } else {
-                    $paths["{$path}.logic.conditions"] = is_array($logic) ? ($logic['conditions'] ?? null) : null;
-                }
-            };
             foreach (is_array($property[$type]['options'] ?? null) ? $property[$type]['options'] : [] as $i => $option) {
-                $addRules($option, "{$type}.options.{$i}");
+                $addRules($option, "{$type}.options.{$i}.");
             }
             if (FormOptionStates::allowsOther($property)) {
-                $addRules($property['other_option'] ?? null, 'other_option');
+                $addRules($property['other_option'] ?? null, 'other_option.');
             }
         }
         foreach ($paths as $path => $conditions) {

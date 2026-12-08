@@ -1,0 +1,949 @@
+[
+  {
+    "name": "one rule, met, as before rules could be several",
+    "properties": [
+      {
+        "id": "program",
+        "name": "Program",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "member",
+        "name": "Member",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "kit",
+        "name": "Kit size",
+        "type": "text",
+        "hidden": false,
+        "required": false,
+        "disabled": false,
+        "logic": {
+          "conditions": {
+            "operatorIdentifier": "and",
+            "children": [
+              {
+                "identifier": "program",
+                "value": {
+                  "operator": "equals",
+                  "property_meta": {
+                    "id": "program",
+                    "type": "text"
+                  },
+                  "value": "A"
+                }
+              }
+            ]
+          },
+          "actions": [
+            "hide-block"
+          ]
+        }
+      }
+    ],
+    "answers": {
+      "program": "A"
+    },
+    "expected": {
+      "hidden": true,
+      "required": false,
+      "disabled": false
+    }
+  },
+  {
+    "name": "one rule, not met",
+    "properties": [
+      {
+        "id": "program",
+        "name": "Program",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "member",
+        "name": "Member",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "kit",
+        "name": "Kit size",
+        "type": "text",
+        "hidden": false,
+        "required": false,
+        "disabled": false,
+        "logic": {
+          "conditions": {
+            "operatorIdentifier": "and",
+            "children": [
+              {
+                "identifier": "program",
+                "value": {
+                  "operator": "equals",
+                  "property_meta": {
+                    "id": "program",
+                    "type": "text"
+                  },
+                  "value": "A"
+                }
+              }
+            ]
+          },
+          "actions": [
+            "hide-block"
+          ]
+        }
+      }
+    ],
+    "answers": {
+      "program": "B"
+    },
+    "expected": {
+      "hidden": false,
+      "required": false,
+      "disabled": false
+    }
+  },
+  {
+    "name": "one rule whose action keeps the setting changes nothing",
+    "properties": [
+      {
+        "id": "program",
+        "name": "Program",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "member",
+        "name": "Member",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "kit",
+        "name": "Kit size",
+        "type": "text",
+        "hidden": false,
+        "required": true,
+        "disabled": false,
+        "logic": {
+          "conditions": {
+            "operatorIdentifier": "and",
+            "children": [
+              {
+                "identifier": "program",
+                "value": {
+                  "operator": "equals",
+                  "property_meta": {
+                    "id": "program",
+                    "type": "text"
+                  },
+                  "value": "A"
+                }
+              }
+            ]
+          },
+          "actions": [
+            "require-answer"
+          ]
+        }
+      }
+    ],
+    "answers": {
+      "program": "B"
+    },
+    "expected": {
+      "hidden": false,
+      "required": true,
+      "disabled": false
+    }
+  },
+  {
+    "name": "the first rule met decides: a rule above that keeps the field shown",
+    "properties": [
+      {
+        "id": "program",
+        "name": "Program",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "member",
+        "name": "Member",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "kit",
+        "name": "Kit size",
+        "type": "text",
+        "hidden": false,
+        "required": false,
+        "disabled": false,
+        "logic": [
+          {
+            "conditions": {
+              "operatorIdentifier": "and",
+              "children": [
+                {
+                  "identifier": "member",
+                  "value": {
+                    "operator": "equals",
+                    "property_meta": {
+                      "id": "member",
+                      "type": "text"
+                    },
+                    "value": "yes"
+                  }
+                }
+              ]
+            },
+            "actions": [
+              "show-block"
+            ]
+          },
+          {
+            "conditions": {
+              "operatorIdentifier": "and",
+              "children": [
+                {
+                  "identifier": "program",
+                  "value": {
+                    "operator": "equals",
+                    "property_meta": {
+                      "id": "program",
+                      "type": "text"
+                    },
+                    "value": "A"
+                  }
+                }
+              ]
+            },
+            "actions": [
+              "hide-block"
+            ]
+          }
+        ]
+      }
+    ],
+    "answers": {
+      "program": "A",
+      "member": "yes"
+    },
+    "expected": {
+      "hidden": false,
+      "required": false,
+      "disabled": false
+    }
+  },
+  {
+    "name": "the first rule met decides: the rule above not met, the one below hides",
+    "properties": [
+      {
+        "id": "program",
+        "name": "Program",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "member",
+        "name": "Member",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "kit",
+        "name": "Kit size",
+        "type": "text",
+        "hidden": false,
+        "required": false,
+        "disabled": false,
+        "logic": [
+          {
+            "conditions": {
+              "operatorIdentifier": "and",
+              "children": [
+                {
+                  "identifier": "member",
+                  "value": {
+                    "operator": "equals",
+                    "property_meta": {
+                      "id": "member",
+                      "type": "text"
+                    },
+                    "value": "yes"
+                  }
+                }
+              ]
+            },
+            "actions": [
+              "show-block"
+            ]
+          },
+          {
+            "conditions": {
+              "operatorIdentifier": "and",
+              "children": [
+                {
+                  "identifier": "program",
+                  "value": {
+                    "operator": "equals",
+                    "property_meta": {
+                      "id": "program",
+                      "type": "text"
+                    },
+                    "value": "A"
+                  }
+                }
+              ]
+            },
+            "actions": [
+              "hide-block"
+            ]
+          }
+        ]
+      }
+    ],
+    "answers": {
+      "program": "A",
+      "member": "no"
+    },
+    "expected": {
+      "hidden": true,
+      "required": false,
+      "disabled": false
+    }
+  },
+  {
+    "name": "no rule met: the field's own settings count",
+    "properties": [
+      {
+        "id": "program",
+        "name": "Program",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "member",
+        "name": "Member",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "kit",
+        "name": "Kit size",
+        "type": "text",
+        "hidden": false,
+        "required": true,
+        "disabled": false,
+        "logic": [
+          {
+            "conditions": {
+              "operatorIdentifier": "and",
+              "children": [
+                {
+                  "identifier": "member",
+                  "value": {
+                    "operator": "equals",
+                    "property_meta": {
+                      "id": "member",
+                      "type": "text"
+                    },
+                    "value": "yes"
+                  }
+                }
+              ]
+            },
+            "actions": [
+              "show-block"
+            ]
+          },
+          {
+            "conditions": {
+              "operatorIdentifier": "and",
+              "children": [
+                {
+                  "identifier": "program",
+                  "value": {
+                    "operator": "equals",
+                    "property_meta": {
+                      "id": "program",
+                      "type": "text"
+                    },
+                    "value": "A"
+                  }
+                }
+              ]
+            },
+            "actions": [
+              "hide-block"
+            ]
+          }
+        ]
+      }
+    ],
+    "answers": {
+      "program": "B",
+      "member": "no"
+    },
+    "expected": {
+      "hidden": false,
+      "required": true,
+      "disabled": false
+    }
+  },
+  {
+    "name": "a field hidden in the form: a rule above keeps it hidden",
+    "properties": [
+      {
+        "id": "program",
+        "name": "Program",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "member",
+        "name": "Member",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "kit",
+        "name": "Kit size",
+        "type": "text",
+        "hidden": true,
+        "required": false,
+        "disabled": false,
+        "logic": [
+          {
+            "conditions": {
+              "operatorIdentifier": "and",
+              "children": [
+                {
+                  "identifier": "member",
+                  "value": {
+                    "operator": "equals",
+                    "property_meta": {
+                      "id": "member",
+                      "type": "text"
+                    },
+                    "value": "no"
+                  }
+                }
+              ]
+            },
+            "actions": [
+              "hide-block"
+            ]
+          },
+          {
+            "conditions": {
+              "operatorIdentifier": "and",
+              "children": [
+                {
+                  "identifier": "program",
+                  "value": {
+                    "operator": "equals",
+                    "property_meta": {
+                      "id": "program",
+                      "type": "text"
+                    },
+                    "value": "A"
+                  }
+                }
+              ]
+            },
+            "actions": [
+              "show-block"
+            ]
+          }
+        ]
+      }
+    ],
+    "answers": {
+      "program": "A",
+      "member": "no"
+    },
+    "expected": {
+      "hidden": true,
+      "required": false,
+      "disabled": false
+    }
+  },
+  {
+    "name": "a field hidden in the form: a rule below shows it",
+    "properties": [
+      {
+        "id": "program",
+        "name": "Program",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "member",
+        "name": "Member",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "kit",
+        "name": "Kit size",
+        "type": "text",
+        "hidden": true,
+        "required": false,
+        "disabled": false,
+        "logic": [
+          {
+            "conditions": {
+              "operatorIdentifier": "and",
+              "children": [
+                {
+                  "identifier": "member",
+                  "value": {
+                    "operator": "equals",
+                    "property_meta": {
+                      "id": "member",
+                      "type": "text"
+                    },
+                    "value": "no"
+                  }
+                }
+              ]
+            },
+            "actions": [
+              "hide-block"
+            ]
+          },
+          {
+            "conditions": {
+              "operatorIdentifier": "and",
+              "children": [
+                {
+                  "identifier": "program",
+                  "value": {
+                    "operator": "equals",
+                    "property_meta": {
+                      "id": "program",
+                      "type": "text"
+                    },
+                    "value": "A"
+                  }
+                }
+              ]
+            },
+            "actions": [
+              "show-block"
+            ]
+          }
+        ]
+      }
+    ],
+    "answers": {
+      "program": "A",
+      "member": "yes"
+    },
+    "expected": {
+      "hidden": false,
+      "required": false,
+      "disabled": false
+    }
+  },
+  {
+    "name": "each setting is decided on its own: a rule with no action on it is passed over",
+    "properties": [
+      {
+        "id": "program",
+        "name": "Program",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "member",
+        "name": "Member",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "kit",
+        "name": "Kit size",
+        "type": "text",
+        "hidden": false,
+        "required": false,
+        "disabled": false,
+        "logic": [
+          {
+            "conditions": {
+              "operatorIdentifier": "and",
+              "children": [
+                {
+                  "identifier": "program",
+                  "value": {
+                    "operator": "equals",
+                    "property_meta": {
+                      "id": "program",
+                      "type": "text"
+                    },
+                    "value": "A"
+                  }
+                }
+              ]
+            },
+            "actions": [
+              "disable-block"
+            ]
+          },
+          {
+            "conditions": {
+              "operatorIdentifier": "and",
+              "children": [
+                {
+                  "identifier": "program",
+                  "value": {
+                    "operator": "equals",
+                    "property_meta": {
+                      "id": "program",
+                      "type": "text"
+                    },
+                    "value": "A"
+                  }
+                }
+              ]
+            },
+            "actions": [
+              "require-answer"
+            ]
+          }
+        ]
+      }
+    ],
+    "answers": {
+      "program": "A"
+    },
+    "expected": {
+      "hidden": false,
+      "required": true,
+      "disabled": true
+    }
+  },
+  {
+    "name": "each setting is decided on its own: one rule decides one, another the other",
+    "properties": [
+      {
+        "id": "program",
+        "name": "Program",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "member",
+        "name": "Member",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "kit",
+        "name": "Kit size",
+        "type": "text",
+        "hidden": false,
+        "required": false,
+        "disabled": false,
+        "logic": [
+          {
+            "conditions": {
+              "operatorIdentifier": "and",
+              "children": [
+                {
+                  "identifier": "member",
+                  "value": {
+                    "operator": "equals",
+                    "property_meta": {
+                      "id": "member",
+                      "type": "text"
+                    },
+                    "value": "yes"
+                  }
+                }
+              ]
+            },
+            "actions": [
+              "make-it-optional",
+              "enable-block"
+            ]
+          },
+          {
+            "conditions": {
+              "operatorIdentifier": "and",
+              "children": [
+                {
+                  "identifier": "program",
+                  "value": {
+                    "operator": "equals",
+                    "property_meta": {
+                      "id": "program",
+                      "type": "text"
+                    },
+                    "value": "A"
+                  }
+                }
+              ]
+            },
+            "actions": [
+              "require-answer",
+              "disable-block"
+            ]
+          },
+          {
+            "conditions": {
+              "operatorIdentifier": "and",
+              "children": [
+                {
+                  "identifier": "program",
+                  "value": {
+                    "operator": "equals",
+                    "property_meta": {
+                      "id": "program",
+                      "type": "text"
+                    },
+                    "value": "A"
+                  }
+                }
+              ]
+            },
+            "actions": [
+              "hide-block"
+            ]
+          }
+        ]
+      }
+    ],
+    "answers": {
+      "program": "A",
+      "member": "yes"
+    },
+    "expected": {
+      "hidden": true,
+      "required": false,
+      "disabled": false
+    }
+  },
+  {
+    "name": "each setting is decided on its own: the rule above not met",
+    "properties": [
+      {
+        "id": "program",
+        "name": "Program",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "member",
+        "name": "Member",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "kit",
+        "name": "Kit size",
+        "type": "text",
+        "hidden": false,
+        "required": false,
+        "disabled": false,
+        "logic": [
+          {
+            "conditions": {
+              "operatorIdentifier": "and",
+              "children": [
+                {
+                  "identifier": "member",
+                  "value": {
+                    "operator": "equals",
+                    "property_meta": {
+                      "id": "member",
+                      "type": "text"
+                    },
+                    "value": "yes"
+                  }
+                }
+              ]
+            },
+            "actions": [
+              "make-it-optional",
+              "enable-block"
+            ]
+          },
+          {
+            "conditions": {
+              "operatorIdentifier": "and",
+              "children": [
+                {
+                  "identifier": "program",
+                  "value": {
+                    "operator": "equals",
+                    "property_meta": {
+                      "id": "program",
+                      "type": "text"
+                    },
+                    "value": "A"
+                  }
+                }
+              ]
+            },
+            "actions": [
+              "require-answer",
+              "disable-block"
+            ]
+          }
+        ]
+      }
+    ],
+    "answers": {
+      "program": "A",
+      "member": "no"
+    },
+    "expected": {
+      "hidden": false,
+      "required": true,
+      "disabled": true
+    }
+  },
+  {
+    "name": "a rule without conditions counts for nothing",
+    "properties": [
+      {
+        "id": "program",
+        "name": "Program",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "member",
+        "name": "Member",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "kit",
+        "name": "Kit size",
+        "type": "text",
+        "hidden": false,
+        "required": false,
+        "disabled": false,
+        "logic": [
+          {
+            "conditions": null,
+            "actions": [
+              "hide-block"
+            ]
+          },
+          {
+            "conditions": {
+              "operatorIdentifier": "and",
+              "children": [
+                {
+                  "identifier": "program",
+                  "value": {
+                    "operator": "equals",
+                    "property_meta": {
+                      "id": "program",
+                      "type": "text"
+                    },
+                    "value": "A"
+                  }
+                }
+              ]
+            },
+            "actions": [
+              "require-answer"
+            ]
+          }
+        ]
+      }
+    ],
+    "answers": {
+      "program": "A"
+    },
+    "expected": {
+      "hidden": false,
+      "required": true,
+      "disabled": false
+    }
+  },
+  {
+    "name": "a rule without actions counts for nothing",
+    "properties": [
+      {
+        "id": "program",
+        "name": "Program",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "member",
+        "name": "Member",
+        "type": "text",
+        "hidden": false
+      },
+      {
+        "id": "kit",
+        "name": "Kit size",
+        "type": "text",
+        "hidden": false,
+        "required": false,
+        "disabled": false,
+        "logic": [
+          {
+            "conditions": {
+              "operatorIdentifier": "and",
+              "children": [
+                {
+                  "identifier": "program",
+                  "value": {
+                    "operator": "equals",
+                    "property_meta": {
+                      "id": "program",
+                      "type": "text"
+                    },
+                    "value": "A"
+                  }
+                }
+              ]
+            },
+            "actions": []
+          },
+          {
+            "conditions": {
+              "operatorIdentifier": "and",
+              "children": [
+                {
+                  "identifier": "program",
+                  "value": {
+                    "operator": "equals",
+                    "property_meta": {
+                      "id": "program",
+                      "type": "text"
+                    },
+                    "value": "A"
+                  }
+                }
+              ]
+            },
+            "actions": [
+              "disable-block"
+            ]
+          }
+        ]
+      }
+    ],
+    "answers": {
+      "program": "A"
+    },
+    "expected": {
+      "hidden": false,
+      "required": false,
+      "disabled": true
+    }
+  }
+]

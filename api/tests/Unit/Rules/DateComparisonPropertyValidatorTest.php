@@ -7,8 +7,12 @@ function dateComparisonProperty($value, string $location): array
     $conditions = ['operatorIdentifier' => 'and', 'children' => [['identifier' => 'end', 'value' => [
         'property_meta' => ['id' => 'end', 'type' => 'date'], 'operator' => 'on_or_after', 'value' => $value,
     ]]]];
-    return $location === 'logic' ? ['logic' => ['conditions' => $conditions]]
-        : ['validation' => ['error_conditions' => ['conditions' => $conditions]]];
+    return match ($location) {
+        'logic' => ['logic' => ['conditions' => $conditions]],
+        // The second of a field's rules
+        'logic list' => ['logic' => [['conditions' => null, 'actions' => []], ['conditions' => $conditions]]],
+        default => ['validation' => ['error_conditions' => ['conditions' => $conditions]]],
+    };
 }
 
 it('validates date operands in display and validation rules', function ($value, bool $valid, string $location) {
@@ -29,7 +33,13 @@ it('validates date operands in display and validation rules', function ($value, 
     ['<span mention-field-id="text">Text</span>', false],
     ['prefix <span mention-field-id="start">Start</span>', false],
     ['<span mention-field-id="start">Start</span><span mention-field-id="end">End</span>', false],
-])->with(['logic', 'validation']);
+])->with(['logic', 'logic list', 'validation']);
+
+it('names the rule of a list whose date is wrong', function () {
+    $context = ['properties' => [['id' => 'end', 'type' => 'date']]];
+    $errors = (new DateComparisonPropertyValidator())->validate(dateComparisonProperty('2026-02-30', 'logic list'), 0, $context);
+    expect(array_key_first($errors))->toStartWith('logic.1.conditions');
+});
 
 it('rejects mixed date-only and date-time field references', function () {
     $context = ['properties' => [['id' => 'start', 'type' => 'date', 'with_time' => true], ['id' => 'end', 'type' => 'date']]];

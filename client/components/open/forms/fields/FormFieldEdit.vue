@@ -113,6 +113,7 @@ import BlockOptions from './components/BlockOptions.vue'
 import BlockTypeIcon from '../components/BlockTypeIcon.vue'
 import blocksTypes from '~/data/blocks_types.json'
 import FormBlockLogicEditor from '../components/form-logic-components/FormBlockLogicEditor.vue'
+import { fieldLogicRules } from '~/lib/forms/FormLogicPropertyResolver.js'
 import OptionLogicEditor from '../components/form-logic-components/OptionLogicEditor.vue'
 import CustomFieldValidation from '../components/CustomFieldValidation.vue'
 
@@ -263,7 +264,7 @@ const dropdownItems = computed(() => {
 defineShortcuts(extractShortcuts(dropdownItems.value))
 
 // Logic acts on what respondents see: internal fields have none, unless given some before, to be cleared
-const showsLogic = computed(() => !field.value?.internal || !!field.value?.logic?.actions?.length)
+const showsLogic = computed(() => !field.value?.internal || fieldLogicRules(field.value).some(rule => rule.actions?.length))
 
 const activeTab = computed({
   get: () => (!showsLogic.value && workingFormStore.selectedFieldTab === 'logic') ? 'options' : workingFormStore.selectedFieldTab,

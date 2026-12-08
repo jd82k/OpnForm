@@ -5,8 +5,22 @@ namespace App\Service\Forms;
 use App\Models\Forms\Form;
 use DateTimeInterface;
 
+/**
+ * A field's logic is one rule (conditions, actions) or a list of them, in order. Each rule's actions
+ * can hide or show the field, make it required or optional, and disable or enable it. For each of
+ * the three, the first rule that has an action on it and whose conditions are met decides; when none
+ * does, the field's own setting counts. A rule's action that changes the setting wins over one that
+ * keeps it, so one rule decides as logic always did before rules could be several.
+ * Keep in sync with client/lib/forms/FormLogicPropertyResolver.js.
+ */
 class FormLogicPropertyResolver
 {
+    private const SETTINGS = [
+        'hidden' => ['on' => 'hide-block', 'off' => 'show-block'],
+        'required' => ['on' => 'require-answer', 'off' => 'make-it-optional'],
+        'disabled' => ['on' => 'disable-block', 'off' => 'enable-block'],
+    ];
+
     private $property = [];
 
     private $formData = [];
@@ -47,9 +61,37 @@ class FormLogicPropertyResolver
         if (($property['generates_uuid'] ?? false) || ($property['generates_auto_increment_id'] ?? false)) {
             return true;
         }
-        $actions = $property['logic']['actions'] ?? [];
+        return !self::hasAction($property, 'show-block');
+    }
 
-        return !(is_array($actions) && in_array('show-block', $actions, true));
+    /**
+     * The field's logic rules, in order: its logic is one rule (an object) or a list of them.
+     *
+     * @return array<int, array>
+     */
+    public static function rules(array $property): array
+    {
+        $logic = $property['logic'] ?? null;
+        if (!is_array($logic) || $logic === []) {
+            return [];
+        }
+        if (!array_is_list($logic)) {
+            return [$logic];
+        }
+
+        return array_values(array_filter($logic, fn ($rule) => is_array($rule) && ($rule === [] || !array_is_list($rule))));
+    }
+
+    /** Whether any of the field's rules has this action. */
+    public static function hasAction(array $property, string $action): bool
+    {
+        foreach (self::rules($property) as $rule) {
+            if (is_array($rule['actions'] ?? null) && in_array($action, $rule['actions'], true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -97,61 +139,54 @@ class FormLogicPropertyResolver
         return $hidden;
     }
 
-    private function evaluateConditions(): bool
+    private function evaluateConditions(array $conditions): bool
     {
         if ($this->form) {
             return FormLogicConditionChecker::conditionsMetWithForm(
-                $this->logic['conditions'],
+                $conditions,
                 $this->formData,
                 $this->form,
                 $this->now
             );
         }
 
-        return FormLogicConditionChecker::conditionsMet($this->logic['conditions'], $this->formData);
+        return FormLogicConditionChecker::conditionsMet($conditions, $this->formData);
+    }
+
+    /** The setting ("hidden", "required" or "disabled") as the field's rules decide it. */
+    private function decide(string $setting): bool
+    {
+        $own = (bool) ($this->property[$setting] ?? false);
+        $change = $own ? self::SETTINGS[$setting]['off'] : self::SETTINGS[$setting]['on'];
+        $keep = $own ? self::SETTINGS[$setting]['on'] : self::SETTINGS[$setting]['off'];
+        foreach (self::rules($this->property) as $rule) {
+            $actions = is_array($rule['actions'] ?? null) ? $rule['actions'] : [];
+            $changes = in_array($change, $actions, true);
+            if (!$changes && !in_array($keep, $actions, true)) {
+                continue;
+            }
+            if (!is_array($rule['conditions'] ?? null) || !$this->evaluateConditions($rule['conditions'])) {
+                continue;
+            }
+
+            return $changes ? !$own : $own;
+        }
+
+        return $own;
     }
 
     public function shouldBeRequired(): bool
     {
-        // Default required to false if not set
-        $isRequired = $this->property['required'] ?? false;
-
-        if (! $this->logic) {
-            return $isRequired;
-        }
-
-        $conditionsMet = $this->evaluateConditions();
-
-        // If conditions are met and we have actions
-        if ($conditionsMet && !empty($this->logic['actions'])) {
-            // If field is required but should be made optional
-            if ($isRequired && (in_array('make-it-optional', $this->logic['actions']) || in_array('hide-block', $this->logic['actions']))) {
-                return false;
-            }
-            // If field is not required but should be required
-            if (!$isRequired && in_array('require-answer', $this->logic['actions'])) {
-                return true;
-            }
-        }
-
-        return $isRequired;
+        return $this->decide('required');
     }
 
     public function shouldBeHidden(): bool
     {
-        $this->property['hidden'] = $this->property['hidden'] ?? false;
+        return $this->decide('hidden');
+    }
 
-        if (! $this->logic) {
-            return $this->property['hidden'];
-        }
-
-        $conditionsMet = $this->evaluateConditions();
-        if ($conditionsMet && $this->property['hidden'] && count($this->logic['actions']) > 0 && in_array('show-block', $this->logic['actions'])) {
-            return false;
-        } elseif ($conditionsMet && ! $this->property['hidden'] && count($this->logic['actions']) > 0 && in_array('hide-block', $this->logic['actions'])) {
-            return true;
-        } else {
-            return $this->property['hidden'];
-        }
+    public function shouldBeDisabled(): bool
+    {
+        return $this->decide('disabled');
     }
 }

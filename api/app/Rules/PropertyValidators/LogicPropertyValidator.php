@@ -22,6 +22,16 @@ class LogicPropertyValidator implements PropertyValidatorInterface
     /** The most logic rules an option may have */
     public const MAX_OPTION_RULES = 20;
 
+    /** The most logic rules a field may have */
+    public const MAX_FIELD_RULES = 20;
+
+    /** Actions that undo each other, which one rule cannot take both of */
+    private const OPPOSITE_ACTIONS = [
+        ['show-block', 'hide-block'],
+        ['require-answer', 'make-it-optional'],
+        ['enable-block', 'disable-block'],
+    ];
+
     public const ACTIONS_VALUES = [
         'show-block',
         'hide-block',
@@ -50,6 +60,10 @@ class LogicPropertyValidator implements PropertyValidatorInterface
         );
     }
 
+    /**
+     * A field's logic is one rule (an object) or a list of them, each conditions and actions (see
+     * FormLogicPropertyResolver). Errors of a rule in a list are at "logic.<n>.…".
+     */
     public function validateFieldLogic(array $property, array $context): array
     {
         if (! array_key_exists('logic', $property) || $property['logic'] === null || $property['logic'] === []) {
@@ -57,12 +71,39 @@ class LogicPropertyValidator implements PropertyValidatorInterface
         }
 
         if (! is_array($property['logic'])) {
-            return ['logic' => 'The logic configuration must be an object.'];
+            return ['logic' => 'The logic configuration must be an object or a list of rules.'];
         }
 
-        $logic = $property['logic'];
-        $conditions = $logic['conditions'] ?? null;
-        $actions = $logic['actions'] ?? [];
+        if (! array_is_list($property['logic'])) {
+            return $this->fieldRuleErrors($property['logic'], 'logic', $property, $context, false);
+        }
+        if (count($property['logic']) > self::MAX_FIELD_RULES) {
+            return ['logic' => 'A field can have at most '.self::MAX_FIELD_RULES.' logic rules.'];
+        }
+
+        $errors = [];
+        foreach ($property['logic'] as $i => $rule) {
+            foreach ($this->fieldRuleErrors($rule, "logic.{$i}", $property, $context, true) as $path => $message) {
+                $errors[$path] = 'Rule '.($i + 1).': '.$message;
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
+     * The problems with one logic rule of a field, at the given path ("logic", or "logic.<n>" in a list).
+     *
+     * @param  bool  $several  Whether the rule is one of a list (see allowedActionsFor)
+     * @return array<string, string>
+     */
+    public function fieldRuleErrors(mixed $rule, string $path, array $property, array $context, bool $several): array
+    {
+        if (! is_array($rule) || ($rule !== [] && array_is_list($rule))) {
+            return [$path => 'The logic rule must be an object.'];
+        }
+        $conditions = $rule['conditions'] ?? null;
+        $actions = $rule['actions'] ?? [];
 
         if ($conditions === null && $actions === []) {
             return [];
@@ -73,11 +114,11 @@ class LogicPropertyValidator implements PropertyValidatorInterface
         $references = $this->buildReferenceMap($context);
 
         if ($conditions === null) {
-            $errors['logic.conditions'] = 'Add at least one condition or remove this logic rule.';
+            $errors[$path.'.conditions'] = 'Add at least one condition or remove this logic rule.';
         } else {
             $this->validateCondition(
                 $conditions,
-                'logic.conditions',
+                $path.'.conditions',
                 1,
                 $conditionCount,
                 $property,
@@ -86,7 +127,7 @@ class LogicPropertyValidator implements PropertyValidatorInterface
             );
         }
 
-        $this->validateActions($actions, $property, $errors);
+        $this->validateActions($actions, $property, $errors, $path.'.actions', $several);
 
         return $errors;
     }
@@ -409,15 +450,15 @@ class LogicPropertyValidator implements PropertyValidatorInterface
     }
 
     /** @param array<string, string> $errors */
-    private function validateActions(mixed $actions, array $property, array &$errors): void
+    private function validateActions(mixed $actions, array $property, array &$errors, string $path, bool $several): void
     {
         if (! is_array($actions) || $actions === []) {
-            $errors['logic.actions'] = 'Choose at least one action for this logic rule.';
+            $errors[$path] = 'Choose at least one action for this logic rule.';
 
             return;
         }
 
-        $allowedActions = self::allowedActionsFor($property);
+        $allowedActions = self::allowedActionsFor($property, $several);
 
         foreach ($actions as $actionIndex => $action) {
             $isValid = is_string($action)
@@ -426,29 +467,43 @@ class LogicPropertyValidator implements PropertyValidatorInterface
 
             if (! $isValid) {
                 $actionLabel = is_scalar($action) ? (string) $action : 'invalid action';
-                $errors['logic.actions.'.$actionIndex] = "The action [{$actionLabel}] is not valid for this field.";
+                $errors[$path.'.'.$actionIndex] = "The action [{$actionLabel}] is not valid for this field.";
+            }
+        }
+
+        foreach (self::OPPOSITE_ACTIONS as [$one, $other]) {
+            if (in_array($one, $actions, true) && in_array($other, $actions, true)) {
+                $errors[$path] = "A logic rule cannot both {$one} and {$other}.";
             }
         }
     }
 
-    /** @return array<int, string> */
-    public static function allowedActionsFor(array $property): array
+    /**
+     * The actions a field's logic rule may take: those that change the field's own settings, showing
+     * or hiding it (the only ones for layout blocks), making it required or optional, and enabling or
+     * disabling it. A rule of a list, where the first rule met decides (see
+     * FormLogicPropertyResolver), may also take those that keep them, so that a rule above can stop
+     * the rules below.
+     *
+     * @return array<int, string>
+     */
+    public static function allowedActionsFor(array $property, bool $several = false): array
     {
         $layoutBlocks = ['nf-text', 'nf-code', 'nf-page-break', 'nf-divider', 'nf-image', 'nf-video', 'nf-audio'];
-        $fieldType = $property['type'] ?? null;
-        $isHidden = $property['hidden'] ?? false;
-        $isRequired = $property['required'] ?? false;
-        $isDisabled = $property['disabled'] ?? false;
+        $isLayout = in_array($property['type'] ?? null, $layoutBlocks, true);
+        if ($several) {
+            return $isLayout ? ['show-block', 'hide-block'] : self::ACTIONS_VALUES;
+        }
+        $visibility = ($property['hidden'] ?? false) ? 'show-block' : 'hide-block';
+        if ($isLayout) {
+            return [$visibility];
+        }
 
-        return match (true) {
-            in_array($fieldType, $layoutBlocks, true) && $isHidden => ['show-block'],
-            in_array($fieldType, $layoutBlocks, true) => ['hide-block'],
-            $isHidden => ['show-block', 'require-answer'],
-            $isDisabled && $isRequired => ['enable-block', 'make-it-optional'],
-            $isDisabled => ['enable-block', 'require-answer'],
-            $isRequired => ['hide-block', 'disable-block', 'make-it-optional'],
-            default => ['hide-block', 'disable-block', 'require-answer'],
-        };
+        return [
+            $visibility,
+            ($property['disabled'] ?? false) ? 'enable-block' : 'disable-block',
+            ($property['required'] ?? false) ? 'make-it-optional' : 'require-answer',
+        ];
     }
 
     /**
