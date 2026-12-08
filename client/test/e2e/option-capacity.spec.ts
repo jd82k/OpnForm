@@ -112,7 +112,8 @@ test("two respondents choosing the last place: the second is told it is gone, ke
   await expect(first.getByText("Thank you.")).toBeVisible()
 
   await second.getByRole("button", { name: "Submit" }).click()
-  await expect(second.getByText("“Saturday” is no longer available.")).toBeVisible()
+  // Under the question; the error notification lists it too
+  await expect(second.getByTestId("open-form-field-class").getByText("“Saturday” is no longer available.")).toBeVisible()
   await expect(second.getByLabel("Name")).toHaveValue("Second")
 
   await classChoice(second, "Monday").click()
