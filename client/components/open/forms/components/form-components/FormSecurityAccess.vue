@@ -27,11 +27,34 @@
       />
       <DateInput
         :with-time="true"
+        name="opens_at"
+        class="mt-4 max-w-xs"
+        :form="form"
+        label="Opening date"
+        help="Leave empty to open the form as soon as it is published. A submission your team adds must be dated from then on."
+        :required="false"
+      />
+      <div
+        v-if="form.opens_at"
+        class="bg-neutral-50 border rounded-lg px-4 py-2"
+      >
+        <rich-text-area-input
+          name="not_yet_open_text"
+          :form="form"
+          :allow-fullscreen="true"
+          label="Not yet open text"
+          help="This message will be shown until the opening date"
+          :required="false"
+          wrapper-class="mb-0"
+        />
+      </div>
+      <DateInput
+        :with-time="true"
         name="closes_at"
         class="mt-4 max-w-xs"
         :form="form"
         label="Closing date"
-        help="Leave empty to keep the form open indefinitely"
+        help="Leave empty to keep the form open indefinitely. A submission your team adds must be dated up to then."
         :required="false"
       />
       <div

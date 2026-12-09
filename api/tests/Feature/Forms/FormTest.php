@@ -116,6 +116,8 @@ it('returns lightweight form list without properties', function () {
                 'last_edited_human',
                 'closes_at',
                 'is_closed',
+                'opens_at',
+                'is_not_yet_open',
                 'max_submissions_count',
                 'max_number_of_submissions_reached',
                 'plan_tier',

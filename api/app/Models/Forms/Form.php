@@ -155,6 +155,8 @@ class Form extends Model implements CachableAttributes, VersionableNestedDiff
         'captcha_provider',
         'closes_at',
         'closed_text',
+        'opens_at',
+        'not_yet_open_text',
         'max_submissions_count',
         'max_submissions_reached_text',
         'editable_submissions',
@@ -190,6 +192,7 @@ class Form extends Model implements CachableAttributes, VersionableNestedDiff
             'computed_variables' => 'array',
             'database_fields_update' => 'array',
             'closes_at' => 'datetime',
+            'opens_at' => 'datetime',
             'tags' => 'array',
             'removed_properties' => 'array',
             'seo_meta' => 'object',
@@ -365,9 +368,48 @@ class Form extends Model implements CachableAttributes, VersionableNestedDiff
         return Carbon::parse($value)->setTimezone($timezone)->toIso8601String();
     }
 
+    public function setOpensAtAttribute($value)
+    {
+        $this->attributes['opens_at'] = ($value) ? Carbon::parse($value)->setTimezone('UTC') : null;
+    }
+
+    public function getOpensAtAttribute($value)
+    {
+        if (!$value) {
+            return $value;
+        }
+        $timezone = request()->get('timezone', 'UTC');
+        return Carbon::parse($value)->setTimezone($timezone)->toIso8601String();
+    }
+
+    /** Whether its opening date is still to come: until then respondents cannot submit. */
+    public function getIsNotYetOpenAttribute()
+    {
+        return $this->opens_at && now()->lt($this->opens_at);
+    }
+
+    /**
+     * Why a submission made at this moment falls outside the form's opening and closing dates, or
+     * null when it falls within them.
+     */
+    public function outsideOpenDates(\DateTimeInterface $moment): ?string
+    {
+        $at = Carbon::instance($moment);
+        if ($this->opens_at && $at->lt(Carbon::parse($this->opens_at))) {
+            return 'opens';
+        }
+        if ($this->closes_at && $at->gt(Carbon::parse($this->closes_at))) {
+            return 'closes';
+        }
+
+        return null;
+    }
+
+    /** Whether it takes no submissions now: closed by hand, past its closing date, or not yet open. */
     public function getIsClosedAttribute()
     {
-        return $this->visibility === 'closed' || ($this->closes_at && now()->gt($this->closes_at));
+        return $this->visibility === 'closed' || ($this->closes_at && now()->gt($this->closes_at))
+            || $this->is_not_yet_open;
     }
 
     public function getFormPendingSubmissionKeyAttribute()
@@ -387,6 +429,12 @@ class Form extends Model implements CachableAttributes, VersionableNestedDiff
     public function setClosedTextAttribute($value)
     {
         $this->attributes['closed_text'] = Purify::clean($value);
+    }
+
+    public function setNotYetOpenTextAttribute($value)
+    {
+        // Strip out unwanted html
+        $this->attributes['not_yet_open_text'] = Purify::clean($value);
     }
 
     public function setMaxSubmissionsReachedTextAttribute($value)

@@ -87,7 +87,7 @@ it('refuses a day later than now', function () {
     expect($form->submissions()->count())->toBe(0);
 });
 
-it('lets the team add to a closed or full form without a captcha', function () {
+it('lets the team add to a closed or full form one made while it was open, without a captcha', function () {
     $form = teamForm($this, [earlyBirdFee()], [
         'closes_at' => now()->subDay()->toDateTimeString(),
         'max_submissions_count' => 1,
@@ -98,8 +98,64 @@ it('lets the team add to a closed or full form without a captcha', function () {
     $first->form_id = $form->id;
     $first->save();
 
-    $this->postJson(route('open.forms.submissions.store', $form), ['fee' => 'Regular'])->assertOk();
+    $this->postJson(route('open.forms.submissions.store', $form), [
+        'fee' => 'Regular',
+        'submitted_at' => now()->subDays(2)->toIso8601String(),
+    ])->assertOk();
     expect($form->submissions()->count())->toBe(2);
+});
+
+it('lets the team add to a form closed by hand', function () {
+    $form = teamForm($this, [earlyBirdFee()], ['visibility' => 'closed']);
+
+    $this->postJson(route('open.forms.submissions.store', $form), ['fee' => 'Regular'])->assertOk();
+    expect($form->submissions()->count())->toBe(1);
+});
+
+it('does not let the team add one made after the form\'s closing date', function () {
+    $form = teamForm($this, [earlyBirdFee()], ['closes_at' => now()->subDay()->toDateTimeString()]);
+
+    $this->postJson(route('open.forms.submissions.store', $form), ['fee' => 'Regular'])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['submitted_at' => 'after the form\'s closing date']);
+    $this->postJson(route('open.forms.submissions.store', $form), [
+        'fee' => 'Regular',
+        'submitted_at' => now()->subHours(2)->toIso8601String(),
+    ])->assertStatus(422);
+    expect($form->submissions()->count())->toBe(0);
+});
+
+it('does not let the team add one made before the form\'s opening date', function () {
+    $form = teamForm($this, [earlyBirdFee()], ['opens_at' => '2026-03-01T08:00:00Z']);
+    Carbon::setTestNow(Carbon::parse('2026-04-01T12:00:00Z'));
+
+    $this->postJson(route('open.forms.submissions.store', $form), [
+        'fee' => 'Regular',
+        'submitted_at' => '2026-03-01T07:59:00Z',
+    ])->assertStatus(422)
+        ->assertJsonValidationErrors(['submitted_at' => 'before the form\'s opening date']);
+    expect($form->submissions()->count())->toBe(0);
+
+    $this->postJson(route('open.forms.submissions.store', $form), [
+        'fee' => 'Regular',
+        'submitted_at' => '2026-03-01T08:00:00Z',
+    ])->assertOk();
+    expect($form->submissions()->count())->toBe(1);
+});
+
+it('lets the team edit a submission whatever the form\'s dates are now', function () {
+    $form = teamForm($this, [earlyBirdFee()]);
+    $submission = new FormSubmission(['data' => ['fee' => 'Regular'], 'status' => FormSubmission::STATUS_COMPLETED]);
+    $submission->form_id = $form->id;
+    $submission->save();
+    $form->update(['opens_at' => now()->addMonth()->toDateTimeString()]);
+
+    $this->putJson(route('open.forms.submissions.update', ['form' => $form, 'submission_id' => $submission->id]), ['fee' => 'Regular'])
+        ->assertSuccessful();
+
+    $form->update(['opens_at' => null, 'closes_at' => now()->subDay()->toDateTimeString()]);
+    $this->putJson(route('open.forms.submissions.update', ['form' => $form, 'submission_id' => $submission->id]), ['fee' => 'Regular'])
+        ->assertSuccessful();
 });
 
 it('does not let someone outside the form\'s team add a submission', function () {

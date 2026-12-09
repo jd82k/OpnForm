@@ -38,6 +38,48 @@ it('can not submit closed form', function () {
         ->assertStatus(403);
 });
 
+it('can not submit a form before its opening date', function () {
+    $user = $this->actingAsUser();
+    $workspace = $this->createUserWorkspace($user);
+    $form = $this->createForm($user, $workspace, [
+        'opens_at' => \Carbon\Carbon::now()->addDays(1)->toDateTimeString(),
+    ]);
+    $formData = $this->generateFormSubmissionData($form);
+
+    expect($form->is_not_yet_open)->toBeTrue();
+    $this->postJson(route('forms.answer', $form->slug), $formData)
+        ->assertStatus(403);
+});
+
+it('can submit a form once its opening date has come', function () {
+    $user = $this->actingAsUser();
+    $workspace = $this->createUserWorkspace($user);
+    $form = $this->createForm($user, $workspace, [
+        'opens_at' => \Carbon\Carbon::now()->subMinute()->toDateTimeString(),
+    ]);
+    $formData = $this->generateFormSubmissionData($form);
+
+    expect($form->is_not_yet_open)->toBeFalse();
+    $this->postJson(route('forms.answer', $form->slug), $formData)
+        ->assertSuccessful();
+});
+
+it('does not save an opening date on or after the closing date', function () {
+    $user = $this->actingAsUser();
+    $workspace = $this->createUserWorkspace($user);
+    $form = $this->createForm($user, $workspace);
+    $data = (new \App\Http\Resources\FormResource($form))->toArray(request());
+
+    $this->putJson(route('open.forms.update', $form->id), array_merge($data, [
+        'opens_at' => '2026-06-01T08:00:00Z', 'closes_at' => '2026-05-01T08:00:00Z',
+    ]))->assertStatus(422)->assertJsonValidationErrors(['opens_at' => 'before the closing date']);
+
+    $this->putJson(route('open.forms.update', $form->id), array_merge($data, [
+        'opens_at' => '2026-04-01T08:00:00Z', 'closes_at' => '2026-05-01T08:00:00Z',
+    ]))->assertSuccessful();
+    expect($form->fresh()->getRawOriginal('opens_at'))->toStartWith('2026-04-01 08:00:00');
+});
+
 it('can submit form till max submissions count is not reached at limit', function () {
     $user = $this->actingAsUser();
     $workspace = $this->createUserWorkspace($user);

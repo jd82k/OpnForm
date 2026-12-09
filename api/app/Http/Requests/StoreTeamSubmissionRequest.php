@@ -10,9 +10,10 @@ use DateTimeInterface;
  * A submission the form's team adds for someone, such as one sent on paper or by email. It is
  * checked like a respondent's, with the form's logic decided as at the moment it was made
  * (submitted_at, now if not given, never later than now), so that a late entry gets the options
- * open on that day. The team fills in internal fields too, may go over the submission limit and
- * an option's capacity (StoreFormSubmissionJob), and adds one to a closed form. No captcha is
- * asked for: it comes from a signed-in member of the form's team.
+ * open on that day. That moment must fall within the form's opening and closing dates, so a
+ * closed form takes one made while it was open. The team fills in internal fields too, may go over
+ * the submission limit and an option's capacity (StoreFormSubmissionJob), and adds one to a form
+ * closed by hand. No captcha is asked for: it comes from a signed-in member of the form's team.
  */
 class StoreTeamSubmissionRequest extends AnswerFormRequest
 {
@@ -38,6 +39,21 @@ class StoreTeamSubmissionRequest extends AnswerFormRequest
         $rules['submitted_at'] = ['nullable', 'date', 'before_or_equal:now'];
 
         return $rules;
+    }
+
+    public function withValidator($validator)
+    {
+        $validator->after(function ($validator) {
+            if ($validator->errors()->has('submitted_at')) {
+                return;
+            }
+            $outside = $this->form->outsideOpenDates($this->submittedAt() ?? now());
+            if ($outside === 'opens') {
+                $validator->errors()->add('submitted_at', 'The date it was submitted is before the form\'s opening date.');
+            } elseif ($outside === 'closes') {
+                $validator->errors()->add('submitted_at', 'The date it was submitted is after the form\'s closing date.');
+            }
+        });
     }
 
     public function messages()

@@ -136,6 +136,14 @@ abstract class UserFormRequest extends \Illuminate\Foundation\Http\FormRequest
             'translations' => 'nullable|array',
             'closes_at' => 'date|nullable',
             'closed_text' => 'string|nullable',
+            'opens_at' => ['date', 'nullable', function ($attribute, $value, $fail) {
+                $closes = $this->input('closes_at');
+                if ($value && $closes && strtotime((string) $closes) !== false && strtotime((string) $value) !== false
+                    && strtotime((string) $value) >= strtotime((string) $closes)) {
+                    $fail('The opening date must be before the closing date.');
+                }
+            }],
+            'not_yet_open_text' => 'string|nullable',
             'logo_picture' => 'url|nullable',
 
             // Cover
