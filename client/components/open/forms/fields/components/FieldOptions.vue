@@ -301,6 +301,14 @@
         name="with_time"
         label="Include time"
       />
+      <toggle-switch-input
+        v-if="!field.with_time && !field.date_range"
+        :fill-missing="false"
+        :form="field"
+        name="date_of_birth"
+        label="Date of birth"
+        help="Shows the same day everywhere, whatever the time zone"
+      />
       <select-input
         v-if="field.with_time"
         name="timezone"

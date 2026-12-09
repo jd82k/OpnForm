@@ -38,6 +38,7 @@ class TypePropertyValidator implements PropertyValidatorInterface
             'prefill_today' => ['type' => 'boolean'],
             'disable_past_dates' => ['type' => 'boolean'],
             'disable_future_dates' => ['type' => 'boolean'],
+            'date_of_birth' => ['type' => 'boolean'],
         ],
 
         // Select / Multi-select field rules

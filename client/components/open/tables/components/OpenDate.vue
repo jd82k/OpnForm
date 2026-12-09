@@ -12,6 +12,7 @@
 import { format } from 'date-fns'
 import { default as _has } from 'lodash/has'
 import { timePattern } from '~/lib/forms/date-format.js'
+import { isDateOfBirth, storedDay } from '~/lib/forms/date-value.js'
 
 const props = defineProps({
   property: {
@@ -33,9 +34,13 @@ const valueIsObject = computed(() => {
 // toDateTimeString). new Date() would read that as the viewer's local time, so in the Americas an
 // evening submission showed as the next day. Date answers carry their offset and are read as they are.
 const UTC_WITHOUT_ZONE = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/
-const toDate = (val) => (typeof val === 'string' && UTC_WITHOUT_ZONE.test(val))
-  ? new Date(val.replace(' ', 'T') + 'Z')
-  : new Date(val)
+// A date of birth is its day wherever it is read, whatever time zone it carries.
+const toDate = (val) => {
+  if (isDateOfBirth(props.property)) return storedDay(val) ?? new Date(NaN)
+  return (typeof val === 'string' && UTC_WITHOUT_ZONE.test(val))
+    ? new Date(val.replace(' ', 'T') + 'Z')
+    : new Date(val)
+}
 
 const formattedDate = (val) => {
   if (!val) return ''
