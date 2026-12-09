@@ -1,5 +1,6 @@
 import { isValid, parseISO } from 'date-fns'
 import { DEFAULT_DATE_FORMAT, formatDate, timePattern } from '~/lib/forms/date-format.js'
+import { isDateOfBirth, storedDay } from '~/lib/forms/date-value.js'
 
 // Singleton cache for formatter instances (keyed by form slug)
 const formatterCache = new Map()
@@ -121,7 +122,8 @@ export class FormSubmissionFormatter {
 
     const formatValue = (date) => {
       if (typeof date !== 'string' || !date) return ''
-      const parsedDate = parseISO(date)
+      // A date of birth shows its day, whatever time zone it carries.
+      const parsedDate = isDateOfBirth(field) ? (storedDay(date) ?? new Date(NaN)) : parseISO(date)
       return isValid(parsedDate) ? formatDate(parsedDate, fullFormat, this.form?.language) : ''
     }
 

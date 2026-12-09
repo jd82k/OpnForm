@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { 
   FormSubmissionFormatter, 
   getCachedFormatter, 
@@ -392,6 +392,34 @@ describe('Date Formatting', () => {
     const formatter = new FormSubmissionFormatter(form, { date: [null, null], name: 'Alex' })
 
     expect(formatter.getFormattedData()).toEqual({ date: '', name: 'Alex' })
+  })
+
+  describe('a date of birth', () => {
+    const zone = process.env.TZ
+    afterEach(() => { process.env.TZ = zone })
+    const form = (dateOfBirth: boolean) => ({
+      slug: `birth-${dateOfBirth}`,
+      properties: [{ id: 'born', name: 'Born', type: 'date', date_format: 'yyyy-MM-dd', date_of_birth: dateOfBirth }],
+    })
+
+    it.each([
+      '1999-04-28T00:00:00+00:00', '1999-04-28T00:00:00-07:00', '1999-04-28T00:00:00+14:00', '1999-04-28',
+    ])('shows the day %s was entered on, read in Vancouver', (born) => {
+      process.env.TZ = 'America/Vancouver'
+
+      expect(new FormSubmissionFormatter(form(true), { born }).getFormattedData().born).toBe('1999-04-28')
+    })
+
+    it('is read in the reader\'s time zone when the switch is off, as before', () => {
+      process.env.TZ = 'America/Vancouver'
+
+      expect(new FormSubmissionFormatter(form(false), { born: '1999-04-28T00:00:00+00:00' }).getFormattedData().born)
+        .toBe('1999-04-27')
+    })
+
+    it('shows nothing for an answer that is not a date', () => {
+      expect(new FormSubmissionFormatter(form(true), { born: '1999-02-30' }).getFormattedData().born).toBe('')
+    })
   })
 
   it('should return ISO format when useIsoFormat enabled', () => {

@@ -19,6 +19,26 @@ export const STORED_FORMAT = "yyyy-MM-dd'T'HH:mm:ssXXX"
 
 const DATE_PREFIX = /^(\d{4})-(\d{2})-(\d{2})/
 
+/**
+ * Whether a date question asks for a date of birth (its "Date of birth" switch): a day that is the
+ * same everywhere, so its answer is read as the day it starts with, never moved to the reader's time
+ * zone. The answer still carries the zone it was given in, which age conditions take "today" from.
+ * Only a single day without a time can be one.
+ */
+export function isDateOfBirth(field) {
+  return field?.date_of_birth === true && !field.with_time && !field.date_range
+}
+
+/** The day a stored answer starts with, as a Date at local midnight of that day, or null. */
+export function storedDay(stored) {
+  const match = typeof stored === 'string' ? DATE_PREFIX.exec(stored) : null
+  if (!match) return null
+  const [year, month, day] = [match[1], match[2], match[3]].map(Number)
+  const date = new Date(2000, 0, 1)
+  date.setFullYear(year, month - 1, day)
+  return date.getMonth() === month - 1 && date.getDate() === day ? date : null
+}
+
 /** A stored answer as a field value, or null. A date without time keeps the day it was entered on. */
 export function toFieldValue(stored, withTime) {
   if (!stored) return null

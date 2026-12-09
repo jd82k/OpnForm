@@ -36,4 +36,12 @@ describe('OpenDate', () => {
     })
     expect(formatted.map(date => date.getTime())).toEqual([Date.UTC(2027, 2, 1, 8)])
   })
+
+  it.each(['2027-03-01T00:00:00+00:00', '2027-03-01T00:00:00+14:00', '2027-03-01'])(
+    'shows a date of birth %s as the day it starts with, whatever the zone', (value) => {
+      const wrapper = mount(OpenDate, {
+        props: { property: { id: 'birth', type: 'date', date_format: 'MM-dd-yyyy', date_of_birth: true }, value },
+      })
+      expect(wrapper.text()).toBe('03-01-2027')
+    })
 })

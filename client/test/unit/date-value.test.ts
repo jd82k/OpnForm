@@ -7,7 +7,7 @@ vi.mock('@internationalized/date', async original => ({
   getLocalTimeZone: () => zone.current,
 }))
 import { CalendarDate, CalendarDateTime } from '@internationalized/date'
-import { dateOrder, existsHere, limits, toFieldValue, toStored, todayAnswer } from '../../lib/forms/date-value.js'
+import { dateOrder, existsHere, isDateOfBirth, limits, toFieldValue, toStored, todayAnswer } from '../../lib/forms/date-value.js'
 import { fieldProblems, setFieldProblem } from '../../lib/forms/field-problems.js'
 
 const STORED = "yyyy-MM-dd'T'HH:mm:ssXXX"
@@ -18,6 +18,13 @@ afterEach(() => {
 })
 
 describe('date answers', () => {
+  it('takes only a single day without a time as a date of birth', () => {
+    expect(isDateOfBirth({ type: 'date', date_of_birth: true })).toBe(true)
+    expect(isDateOfBirth({ type: 'date' })).toBe(false)
+    expect(isDateOfBirth({ type: 'date', date_of_birth: true, with_time: true })).toBe(false)
+    expect(isDateOfBirth({ type: 'date', date_of_birth: true, date_range: true })).toBe(false)
+  })
+
   it('reads a stored answer as the day, and the time, it was entered with', () => {
     expect(toFieldValue('2027-03-31T00:00:00-07:00', false)?.toString()).toBe('2027-03-31')
     expect(toFieldValue('2027-03-31', true)?.toString()).toBe('2027-03-31T00:00:00')

@@ -512,6 +512,22 @@ describe('FormPropertiesRule', function () {
             expect($validator->passes())->toBeTrue();
         });
 
+        it('takes a date of birth switch, on or off but nothing else', function () {
+            $rules = [
+                'properties' => ['required', 'array', new FormPropertiesRule()],
+            ];
+            $date = ['id' => 'born', 'name' => 'Date of birth', 'type' => 'date'];
+
+            foreach ([true, false] as $on) {
+                $validator = $this->app['validator']->make(['properties' => [[...$date, 'date_of_birth' => $on]]], $rules);
+                expect($validator->passes())->toBeTrue();
+            }
+
+            $validator = $this->app['validator']->make(['properties' => [[...$date, 'date_of_birth' => 'maybe']]], $rules);
+            expect($validator->passes())->toBeFalse();
+            expect($validator->errors()->has('properties.0.date_of_birth'))->toBeTrue();
+        });
+
         it('validates select field min_selection must be at least 0', function () {
             $rules = [
                 'properties' => ['required', 'array', new FormPropertiesRule()],

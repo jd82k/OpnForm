@@ -25,6 +25,7 @@ class FormDataNormalizer
         'prefill_today',
         'disable_past_dates',
         'disable_future_dates',
+        'date_of_birth',
         'allow_creation',
         'without_dropdown',
         'generates_uuid',
