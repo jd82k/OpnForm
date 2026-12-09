@@ -20,6 +20,9 @@ class RouteServiceProvider extends ServiceProvider
      */
     public const HOME = '/home';
 
+    /** Checks of answers a minute from one IP: enough for several dozen people filling forms at once. */
+    public const FIELD_CHECKS_PER_MINUTE = 600;
+
     /**
      * Define your route model bindings, pattern filters, etc.
      *
@@ -63,8 +66,24 @@ class RouteServiceProvider extends ServiceProvider
                     ->by('ssr-read:'.$request->ip());
             }
 
-            return Limit::perMinute(100)->by($request->user()?->getAuthIdentifier()
-                ?: $request->route()->getDomain().'|'.$request->ip());
+            $key = $request->user()?->getAuthIdentifier()
+                ?: $request->route()->getDomain().'|'.$request->ip();
+
+            // Checks of answers that store nothing (Laravel Precognition, naming the fields to
+            // check as the forms do: Next, and leaving a field when the form validates on next
+            // page) get a bucket of their own. There is one for each field a respondent leaves,
+            // and people filling forms on one network, such as a venue's Wi-Fi, share an IP: in
+            // the ordinary bucket a few of them would get Next and Submit refused.
+            // Not a check of a captcha's answer, which asks the captcha's service each time.
+            $checked = explode(',', (string) $request->header('Precognition-Validate-Only', ''));
+            if ($request->isMethod('POST') && $request->header('Precognition') === 'true'
+                && $request->hasHeader('Precognition-Validate-Only')
+                && $request->route()?->named('forms.answer')
+                && array_intersect($checked, ['g-recaptcha-response', 'h-captcha-response', 'cap-token']) === []) {
+                return Limit::perMinute(self::FIELD_CHECKS_PER_MINUTE)->by('field-check:'.$key);
+            }
+
+            return Limit::perMinute(100)->by($key);
         });
 
         RateLimiter::for('integration-retries', function (Request $request) {
