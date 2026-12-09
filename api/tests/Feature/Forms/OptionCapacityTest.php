@@ -127,6 +127,29 @@ it('serves the form\'s team the capacity and places taken, and does not save the
     expect(servedOption($form->fresh()->toArray(), 'class', 'Saturday'))->toMatchArray(['capacity' => 2])->not->toHaveKeys(['full', 'taken', 'remaining']);
 });
 
+it('keeps the counts served with the form until a submission of the form is saved or deleted', function () {
+    $form = capacityForm($this, [classField(['capacity_show_remaining' => true])]);
+    auth()->logout();
+    $remaining = fn () => servedOption($this->getJson(route('forms.show', $form->slug))->assertSuccessful()->json(), 'class', 'Saturday')['remaining'];
+
+    expect($remaining())->toBe(2);
+    // Stored without the model's events: the counts kept stay as they were
+    \Illuminate\Support\Facades\DB::table('form_submissions')->insert([
+        'form_id' => $form->id, 'data' => json_encode(['class' => 'Saturday']), 'status' => FormSubmission::STATUS_COMPLETED,
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+    expect($remaining())->toBe(2);
+
+    takePlaces($form, ['class' => 'Saturday']);
+    expect($remaining())->toBe(0);
+
+    $form->submissions()->latest('id')->first()->delete();
+    expect($remaining())->toBe(1);
+
+    $form->submissions()->first()->update(['data' => ['class' => 'Sunday']]);
+    expect($remaining())->toBe(2);
+});
+
 it('rejects capacity settings that are not valid', function (array $field, string $error) {
     $form = capacityForm($this, []);
     $data = $form->toArray();

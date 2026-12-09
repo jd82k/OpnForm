@@ -4,27 +4,28 @@ namespace App\Service\Forms;
 
 use App\Models\Forms\Form;
 use App\Models\Forms\FormSubmission;
-use WeakMap;
 
 /**
  * Options of a select or multi-select may have a capacity: how many completed submissions may choose
  * them. A full option is closed or hidden, as the field sets (capacity_full_state), whatever its logic
  * rule says: a rule can make a full option stricter but never open it again (see FormOptionStates).
- * Partial submissions take no place; deleting a submission frees its place; the count is made anew
- * each time from the stored answers, by option name, in the database. The form's team may go over a
- * capacity.
+ * Partial submissions take no place; deleting a submission frees its place; the count is made from
+ * the stored answers, by option name, in the database. The form's team may go over a capacity.
  *
  * Settings: an option's "capacity" (empty for no limit); a field's "capacity_full_state" (closed, the
  * default, or hidden), "capacity_full_note" (shown next to a full closed option, "Full" by default),
  * "capacity_show_remaining" and "capacity_remaining_text" ("{count}" stands for the places left).
  *
  * The form is served with each limited option's "full", its "remaining" places when the field shows
- * them, and for the form's team "taken"; respondents do not get the capacity itself.
+ * them, and for the form's team "taken"; respondents do not get the capacity itself. Those counts are
+ * kept for a minute, as the form's submissions count is, and forgotten when a submission of the form
+ * is saved or deleted (ForgetOptionCapacityCounts). A submission is checked against counts made anew,
+ * with the form locked (fullAnswers).
  */
 class FormOptionCapacity
 {
-    /** @var WeakMap<Form, array{key: string, taken: array}>|null */
-    private static ?WeakMap $taken = null;
+    /** How long the counts served with the form are kept, at most. */
+    private const SERVED_COUNTS_SECONDS = 60;
 
     /** The option's capacity, or null without one. */
     public static function capacity(mixed $option): ?int
@@ -81,33 +82,61 @@ class FormOptionCapacity
 
     /**
      * How many completed submissions chose each limited option, by field id and option name. Counted
-     * in the database, one query per limited option, and kept for the rest of the request.
+     * in the database, one query per limited option, and kept for a minute or until a submission of
+     * the form is saved or deleted.
      *
      * @return array<string, array<string, int>>
      */
-    public static function taken(Form $form): array
+    private static function taken(Form $form): array
     {
-        self::$taken ??= new WeakMap();
-        $key = md5(json_encode($form->properties ?? []));
-        if (($self = self::$taken[$form] ?? null) !== null && $self['key'] === $key) {
-            return $self['taken'];
+        $names = self::limitedNames($form);
+        if ($names === []) {
+            return [];
         }
 
-        $taken = [];
-        foreach ($form->properties ?? [] as $property) {
-            if (!self::hasCapacity($property)) {
-                continue;
-            }
-            foreach (FormOptionStates::options($property) as $option) {
-                if (self::capacity($option) !== null && self::isName($option['name'] ?? null)) {
-                    $name = (string) $option['name'];
-                    $taken[$property['id']][$name] = self::count($form, $property['id'], $name, null);
+        return $form->remember(self::countsKey($names), self::SERVED_COUNTS_SECONDS, function () use ($form, $names): array {
+            $taken = [];
+            foreach ($names as $fieldId => $fieldNames) {
+                foreach ($fieldNames as $name) {
+                    $taken[$fieldId][$name] = self::count($form, $fieldId, $name, null);
                 }
             }
-        }
-        self::$taken[$form] = ['key' => $key, 'taken' => $taken];
 
-        return $taken;
+            return $taken;
+        });
+    }
+
+    /** Forget the counts served with the form, as one of its submissions changed. */
+    public static function forgetCounts(Form $form): void
+    {
+        $names = self::limitedNames($form);
+        if ($names !== []) {
+            $form->forget(self::countsKey($names));
+        }
+    }
+
+    /**
+     * The names of the limited options, by field id: what the counts are of. Their key goes by these,
+     * not by the form's whole fields: the counts serve() adds to them do not change it.
+     *
+     * @param  array<string, string[]>  $names
+     */
+    private static function countsKey(array $names): string
+    {
+        return 'option_capacity_taken.'.md5(json_encode($names));
+    }
+
+    /** @return array<string, string[]> */
+    private static function limitedNames(Form $form): array
+    {
+        $names = [];
+        foreach ($form->properties ?? [] as $property) {
+            if (self::hasCapacity($property)) {
+                $names[$property['id']] = array_map('strval', array_keys(self::limited($property)));
+            }
+        }
+
+        return $names;
     }
 
     /**
