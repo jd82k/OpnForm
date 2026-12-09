@@ -52,7 +52,7 @@
       </div>
 
       <div
-        v-else-if="shouldDisplayForm"
+        v-else-if="shouldDisplayForm || isTeamEntry"
         :key="formPageIndex"
         ref="currentPageElement"
         :data-open-form-step="formPageIndex"
@@ -92,7 +92,7 @@
       <LazyCaptchaWrapper v-if="form.use_captcha && !isSubmitted" :form-manager="formManager" />
 
       <!--  Submit, Next and previous buttons  -->
-      <div v-if="shouldDisplayForm" class="flex flex-wrap justify-center w-full">
+      <div v-if="shouldDisplayForm || isTeamEntry" class="flex flex-wrap justify-center w-full">
         <open-form-button
           v-if="formPageIndex>0 && previousFieldsPageBreak"
           native-type="button"
@@ -255,6 +255,8 @@ const clearPageFade = (event) => event.currentTarget.classList.remove('classic-p
 
 // Preview mode width override (FormEditorPreview uses PREVIEW mode)
 const isPreviewMode = computed(() => props.formManager?.mode?.value === FormMode.PREVIEW)
+// The form's team editing a submission: shown even once the form is closed or full
+const isTeamEntry = computed(() => props.formManager?.mode?.value === FormMode.EDIT && !isSubmitted.value)
 
 const coverMedia = computed(() => ({
   url: form.value?.cover_picture,
