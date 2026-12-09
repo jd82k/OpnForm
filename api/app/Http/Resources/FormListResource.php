@@ -31,6 +31,8 @@ class FormListResource extends JsonResource
             'last_edited_human' => $this->updated_at?->diffForHumans(),
             'closes_at' => $this->closes_at,
             'is_closed' => $this->is_closed,
+            'opens_at' => $this->opens_at,
+            'is_not_yet_open' => $this->is_not_yet_open,
             'max_submissions_count' => $this->max_submissions_count,
             'max_number_of_submissions_reached' => $this->max_number_of_submissions_reached,
             'plan_tier' => $this->workspace->plan_tier ?? 'free',

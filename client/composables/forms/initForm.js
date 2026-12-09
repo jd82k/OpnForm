@@ -103,6 +103,8 @@ export const initForm = (defaultValue = {}, withDefaultProperties = false) => {
     uppercase_labels: false,
     transparent_background: false,
     closes_at: null,
+    opens_at: null,
+    not_yet_open_text: "This form is not open yet. Please come back once it opens.",
     closed_text:
       "This form has now been closed by its owner and does not accept submissions anymore.",
     auto_save: true,

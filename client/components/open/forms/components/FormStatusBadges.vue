@@ -27,6 +27,18 @@
       </UBadge>
     </UTooltip>
     
+    <!-- Not Yet Open Badge -->
+    <UTooltip v-else-if="form.is_not_yet_open" :text="`Will open on ${formatDate(form.opens_at)}`">
+      <UBadge
+        color="warning"
+        variant="subtle"
+        icon="i-heroicons-clock"
+        :size="size"
+      >
+        Not open yet
+      </UBadge>
+    </UTooltip>
+
     <!-- Time Limited Badge -->
      <template v-else-if="form.closes_at">
       <UTooltip v-if="!form.is_closed" :text="`Will close on ${closesDate}`">
@@ -115,10 +127,12 @@ const props = defineProps({
   }
 })
 
-const closesDate = computed(() => {
-  if (props.form && props.form.closes_at) {
+const closesDate = computed(() => formatDate(props.form?.closes_at))
+
+function formatDate(value) {
+  if (value) {
     try {
-      const dateObj = new Date(props.form.closes_at)
+      const dateObj = new Date(value)
       return dateObj.getFullYear() + '-' +
         String(dateObj.getMonth() + 1).padStart(2, '0') + '-' +
         String(dateObj.getDate()).padStart(2, '0') + ' ' +
@@ -130,13 +144,14 @@ const closesDate = computed(() => {
     }
   }
   return null
-})
+}
 
 // Conditional to determine if badges should be displayed
 const shouldDisplayBadges = computed(() => {
   return ['draft', 'closed'].includes(props.form.visibility) || 
          (props.form.tags && props.form.tags.length > 0) || 
          props.form.closes_at || 
+         props.form.is_not_yet_open ||
          (props.form.max_submissions_count > 0)
 })
 </script> 

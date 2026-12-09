@@ -61,6 +61,7 @@ class FormController extends Controller
                 'visibility',
                 'tags',
                 'closes_at',
+                'opens_at',
                 'max_submissions_count',
                 'workspace_id',
                 'custom_domain',

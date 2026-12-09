@@ -12,11 +12,12 @@
       <div class="px-6 pt-4">
         <UFormField
           label="Submitted at"
-          help="When they registered, in your time zone: the form's dates and deadlines are as they were then."
+          help="When they registered, in your time zone, within the form's opening and closing dates: the form's dates and deadlines are as they were then."
         >
           <UInput
             v-model="submittedAt"
             type="datetime-local"
+            :min="earliest"
             :max="latest"
             data-testid="submitted-at"
             class="w-full sm:w-64"
@@ -74,7 +75,13 @@ const localInputValue = (date) => {
   return local.toISOString().slice(0, 16)
 }
 const submittedAt = ref('')
+const earliest = ref('')
 const latest = ref('')
+// A date of the form's, or null
+const formDate = (value) => {
+  const date = value ? new Date(value) : null
+  return date && Number.isFinite(date.getTime()) ? date : null
+}
 const moment = computed(() => {
   const date = submittedAt.value ? new Date(submittedAt.value) : null
   return date && Number.isFinite(date.getTime()) ? date : null
@@ -84,7 +91,12 @@ const formManager = props.form ? useFormManager(props.form, FormMode.EDIT) : nul
 
 watch(() => props.show, (shown, wasShown) => {
   if (shown) {
-    latest.value = localInputValue(new Date())
+    // Not later than now, nor than the form's closing date; not before its opening date
+    const opens = formDate(props.form?.opens_at)
+    const closes = formDate(props.form?.closes_at)
+    const now = new Date()
+    earliest.value = opens ? localInputValue(opens) : ''
+    latest.value = localInputValue(closes && closes < now ? closes : now)
     submittedAt.value = latest.value
     setLogicMoment(moment.value)
     nextTick(() => {

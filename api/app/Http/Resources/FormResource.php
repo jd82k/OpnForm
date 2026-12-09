@@ -63,6 +63,7 @@ class FormResource extends JsonResource
                 ? new WorkspaceResource($this->workspace)
                 : (new WorkspaceResource($this->workspace))->restrictForGuest(),
             'is_closed' => $this->is_closed,
+            'is_not_yet_open' => $this->is_not_yet_open,
             'size' => $this->size,
             'is_password_protected' => false,
             'has_password' => $this->has_password,

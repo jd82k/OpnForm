@@ -52,7 +52,25 @@
           v-if="isPublicFormPage && (form.is_closed || form.visibility=='closed' || form.max_number_of_submissions_reached)"
         >
           <LazyUAlert
-            v-if="form.is_closed || form.visibility=='closed'"
+            v-if="form.is_not_yet_open && form.visibility!=='closed'"
+            icon="i-heroicons-clock-20-solid"
+            color="warning"
+            variant="subtle"
+            class="m-2 my-4"
+          >
+            <template #description>
+              <div
+                v-if="form.not_yet_open_text"
+                class="break-words whitespace-break-spaces"
+                v-html="form.not_yet_open_text"
+              />
+              <div v-else>
+                This form is not open yet. Please come back once it opens.
+              </div>
+            </template>
+          </LazyUAlert>
+          <LazyUAlert
+            v-else-if="form.is_closed || form.visibility=='closed'"
             icon="i-heroicons-lock-closed-20-solid"
             color="warning"
             variant="subtle"
