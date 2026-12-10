@@ -376,12 +376,38 @@ it('duplicates a form with shared places, and saves its fields without its setti
     $form = capacityForm($this, [seasonField()], [seasonPool()]);
 
     $copy = $this->postJson(route('open.forms.duplicate', $form->id))->assertSuccessful()->json('new_form');
-    expect($copy['settings']['capacity_pools'])->toBe([array_merge(seasonPool(), ['taken' => 0])]);
+    expect($copy['settings']['capacity_pools'])->toBe([array_merge(seasonPool(), ['taken' => 0])])
+        ->and(servedOption($copy, 'season', 'Regular')['capacity_pools'])->toBe(['season']);
 
     $data = $form->fresh()->toArray();
     unset($data['settings']);
     $this->putJson(route('open.forms.update', $form->id), $data)->assertSuccessful();
     expect($form->fresh()->settings['capacity_pools'])->toBe([seasonPool()]);
+});
+
+it('serves respondents no pools an option names that the form does not have', function () {
+    $form = capacityForm($this, [[
+        'id' => 'taster', 'name' => 'Taster', 'type' => 'select',
+        'select' => ['options' => [['id' => 'one', 'name' => 'One evening', 'capacity_pools' => ['gone']]]],
+    ]]);
+    auth()->logout();
+
+    $served = $this->getJson(route('forms.show', $form->slug))->assertSuccessful()->json();
+    expect(servedOption($served, 'taster', 'One evening'))->not->toHaveKey('capacity_pools');
+});
+
+it('rejects shared places that are not valid in a form an agent writes', function () {
+    $definitions = app(\App\Service\Forms\AgentFormDefinition::class);
+    $definition = $definitions->defaults();
+    $definition['settings'] = ['capacity_pools' => [['id' => 'boat', 'name' => 'Boat', 'capacity' => '5']]];
+
+    try {
+        $definitions->validate($definition);
+        $errors = [];
+    } catch (\Illuminate\Validation\ValidationException $e) {
+        $errors = $e->errors();
+    }
+    expect($errors)->toHaveKey('settings.capacity_pools.0.capacity');
 });
 
 it('rejects shared places that are not valid', function (array $field, array $pools, string $error) {
