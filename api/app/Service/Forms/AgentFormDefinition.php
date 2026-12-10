@@ -184,6 +184,7 @@ class AgentFormDefinition
             'settings' => ['present', 'array'],
             'settings.navigation_arrows' => ['sometimes', 'boolean'],
             'settings.auto_next' => ['sometimes', 'boolean'],
+            ...FormOptionCapacity::POOL_RULES,
             'analytics' => ['nullable', 'array'],
             'analytics.provider' => ['nullable', Rule::in(['meta_pixel', 'google_analytics', 'gtm'])],
             'analytics.tracking_id' => [

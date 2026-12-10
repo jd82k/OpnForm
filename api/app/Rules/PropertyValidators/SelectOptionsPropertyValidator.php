@@ -49,7 +49,8 @@ class SelectOptionsPropertyValidator implements PropertyValidatorInterface
             }
         }
 
-        $errors += $this->validateCapacitySettings($property);
+        $pools = is_array($context['capacity_pools'] ?? null) ? $context['capacity_pools'] : null;
+        $errors += $this->validateCapacitySettings($property, $pools);
 
         // Validate options array
         $options = $property[$type]['options'] ?? null;
@@ -75,7 +76,7 @@ class SelectOptionsPropertyValidator implements PropertyValidatorInterface
 
         // Validate each option
         foreach ($options as $optionIndex => $option) {
-            $optionErrors = $this->validateOption($option, $optionIndex, $type, $requiresImage);
+            $optionErrors = $this->validateOption($option, $optionIndex, $type, $requiresImage, $pools);
             foreach ($optionErrors as $field => $message) {
                 $errors["{$type}.options.{$optionIndex}.{$field}"] = $message;
             }
@@ -86,8 +87,10 @@ class SelectOptionsPropertyValidator implements PropertyValidatorInterface
 
     /**
      * The field's settings for its options' capacities (see FormOptionCapacity).
+     *
+     * @param  array<string, int|null>|null  $pools  The form's shared places, null if not given
      */
-    private function validateCapacitySettings(array $property): array
+    private function validateCapacitySettings(array $property, ?array $pools): array
     {
         $errors = [];
         $state = $property['capacity_full_state'] ?? null;
@@ -100,13 +103,9 @@ class SelectOptionsPropertyValidator implements PropertyValidatorInterface
                 $errors[$key] = 'This text must be at most 255 characters.';
             }
         }
-        $shared = $property['shared_capacity'] ?? null;
-        if ($shared !== null && (!is_int($shared) || $shared < 0)) {
-            $errors['shared_capacity'] = 'The shared places must be a whole number of at least 0, or empty for none.';
-        }
         $limited = collect(FormOptionStates::options($property))
-            ->contains(fn ($option) => FormOptionCapacity::capacity($option) !== null)
-            || FormOptionCapacity::shared($property) !== [];
+            ->contains(fn ($option) => FormOptionCapacity::capacity($option) !== null
+                || self::namedPools($option, $pools) !== []);
         if ($limited && (!is_string($property['id'] ?? null) || !FormOptionCapacity::isFieldId($property['id']))) {
             $errors['id'] = 'Options can have places only on a field whose id has letters, digits, - or _, and is not only digits.';
         }
@@ -119,9 +118,26 @@ class SelectOptionsPropertyValidator implements PropertyValidatorInterface
     }
 
     /**
+     * The ids of the form's shared places the option names, each once; without the form's settings,
+     * every id that could be one.
+     *
+     * @param  array<string, int|null>|null  $pools
+     * @return string[]
+     */
+    private static function namedPools(mixed $option, ?array $pools): array
+    {
+        if ($pools !== null) {
+            return FormOptionCapacity::optionPools($option, $pools);
+        }
+        $ids = is_array($option) && is_array($option[FormOptionCapacity::POOLS] ?? null) ? $option[FormOptionCapacity::POOLS] : [];
+
+        return array_values(array_unique(array_filter($ids, fn ($id) => FormOptionCapacity::isPoolId($id))));
+    }
+
+    /**
      * Validate a single option.
      */
-    private function validateOption(mixed $option, int $optionIndex, string $type, bool $requiresImage): array
+    private function validateOption(mixed $option, int $optionIndex, string $type, bool $requiresImage, ?array $pools): array
     {
         $errors = [];
 
@@ -145,9 +161,11 @@ class SelectOptionsPropertyValidator implements PropertyValidatorInterface
         if ($capacity !== null && (!is_int($capacity) || $capacity < 0)) {
             $errors['capacity'] = 'The capacity must be a whole number of at least 0, or empty for no limit.';
         }
-        $shares = $option['shares_capacity'] ?? null;
-        if ($shares !== null && !is_bool($shares)) {
-            $errors['shares_capacity'] = 'Sharing the places must be true or false.';
+        // The form's shared places it takes from
+        $optionPools = $option[FormOptionCapacity::POOLS] ?? null;
+        if ($optionPools !== null && (!is_array($optionPools) || !array_is_list($optionPools)
+            || count(self::namedPools($option, $pools)) !== count($optionPools))) {
+            $errors[FormOptionCapacity::POOLS] = 'The shared places must be a list of the form\'s shared places, each once.';
         }
 
         // Validate option image based on display mode

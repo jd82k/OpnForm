@@ -14,6 +14,7 @@ use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Http\Request;
 use App\Rules\CssOnlyRule;
+use App\Service\Forms\FormOptionCapacity;
 use App\Service\Forms\FormDataNormalizer;
 use App\Service\Forms\FormStructureValidator;
 use App\Service\Forms\FormValidationIssueMapper;
@@ -206,6 +207,8 @@ abstract class UserFormRequest extends \Illuminate\Foundation\Http\FormRequest
             'settings' => 'nullable|array',
             'settings.navigation_arrows' => 'sometimes|boolean',
             'settings.auto_next' => 'sometimes|boolean',
+            // Places shared by options of any field (see FormOptionCapacity)
+            ...FormOptionCapacity::POOL_RULES,
 
             // Analytics
             'analytics' => 'nullable|array',

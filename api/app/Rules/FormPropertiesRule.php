@@ -10,6 +10,7 @@ use App\Rules\PropertyValidators\PaymentPropertyValidator;
 use App\Rules\PropertyValidators\PropertyValidatorInterface;
 use App\Rules\PropertyValidators\SelectOptionsPropertyValidator;
 use App\Rules\PropertyValidators\TypePropertyValidator;
+use App\Service\Forms\FormOptionCapacity;
 use Closure;
 use Illuminate\Contracts\Validation\DataAwareRule;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -87,6 +88,9 @@ class FormPropertiesRule implements ValidationRule, ValidatorAwareRule, DataAwar
                 ? $this->data['computed_variables']
                 : [],
             'workspace' => $this->workspace,
+            // The form's shared places, which options name (see FormOptionCapacity); null when the
+            // settings are not given, as when duplicating a form or changing only its fields
+            'capacity_pools' => is_array($this->data['settings'] ?? null) ? FormOptionCapacity::allPools($this->data['settings']) : null,
         ];
 
         $seenIds = [];

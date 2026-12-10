@@ -26,12 +26,15 @@ function daysField(): array
     ];
 }
 
-function capacityForm($test, array $fields)
+function capacityForm($test, array $fields, array $pools = [])
 {
     $user = $test->actingAsUser();
     $workspace = $test->createUserWorkspace($user);
     $form = $test->createForm($user, $workspace);
     $form->properties = array_merge($form->properties, $fields);
+    if ($pools !== []) {
+        $form->settings = array_merge($form->settings ?? [], ['capacity_pools' => $pools]);
+    }
     $form->save();
 
     return $form;
@@ -236,17 +239,22 @@ it('tells the respondent whether the submission they open was completed', functi
 function seasonField(array $extra = []): array
 {
     return array_merge([
-        'id' => 'season', 'name' => 'Season', 'type' => 'select', 'shared_capacity' => 2,
+        'id' => 'season', 'name' => 'Season', 'type' => 'select',
         'select' => ['options' => [
-            ['id' => 'early', 'name' => 'Early bird', 'shares_capacity' => true, 'capacity' => 1],
-            ['id' => 'regular', 'name' => 'Regular', 'shares_capacity' => true],
+            ['id' => 'early', 'name' => 'Early bird', 'capacity_pools' => ['season'], 'capacity' => 1],
+            ['id' => 'regular', 'name' => 'Regular', 'capacity_pools' => ['season']],
             ['id' => 'summer', 'name' => 'Summer'],
         ]],
     ], $extra);
 }
 
-it('lets options share places, one a submission, and keeps a shared place when the answer changes', function () {
-    $form = capacityForm($this, [seasonField()]);
+function seasonPool(int $capacity = 2): array
+{
+    return ['id' => 'season', 'name' => 'Full season', 'capacity' => $capacity];
+}
+
+it('lets options share the places of a pool, one each, and keeps a place when the answer changes', function () {
+    $form = capacityForm($this, [seasonField()], [seasonPool()]);
     $answer = fn ($season) => $this->postJson(route('forms.answer', $form->slug), $this->generateFormSubmissionData($form, ['season' => $season]));
 
     $answer('Early bird')->assertSuccessful();
@@ -263,14 +271,14 @@ it('lets options share places, one a submission, and keeps a shared place when t
     $answer('Early bird')->assertSuccessful();
 });
 
-it('takes a shared place for each sharing option a multi-select ticks', function () {
+it('takes a place in a pool for each of its options a multi-select ticks', function () {
     $form = capacityForm($this, [[
-        'id' => 'months', 'name' => 'Months', 'type' => 'multi_select', 'shared_capacity' => 3,
+        'id' => 'months', 'name' => 'Months', 'type' => 'multi_select',
         'multi_select' => ['options' => [
-            ['id' => 'jul', 'name' => 'July', 'shares_capacity' => true],
-            ['id' => 'aug', 'name' => 'August', 'shares_capacity' => true],
+            ['id' => 'jul', 'name' => 'July', 'capacity_pools' => ['summer']],
+            ['id' => 'aug', 'name' => 'August', 'capacity_pools' => ['summer']],
         ]],
-    ]]);
+    ]], [['id' => 'summer', 'name' => 'Summer', 'capacity' => 3]]);
     $answer = fn ($months) => $this->postJson(route('forms.answer', $form->slug), $this->generateFormSubmissionData($form, ['months' => $months]));
 
     $answer(['July', 'August'])->assertSuccessful();
@@ -292,45 +300,132 @@ it('takes a shared place for each sharing option a multi-select ticks', function
     expect($one->fresh()->data['months'])->toBe(['July', 'August']);
 });
 
-it('serves the sharing options full when either their own or the shared places are taken', function () {
-    $form = capacityForm($this, [seasonField(['capacity_show_remaining' => true])]);
+it('lets options of different fields take from the same pools, an option full when any of its pools is', function () {
+    $form = capacityForm($this, [
+        ['id' => 'program', 'name' => 'Program', 'type' => 'select', 'select' => ['options' => [
+            ['id' => 'full', 'name' => 'Full season', 'capacity_pools' => ['july', 'august']],
+            ['id' => 'summer', 'name' => 'Summer pass'],
+        ]]],
+        ['id' => 'months', 'name' => 'Months', 'type' => 'multi_select', 'multi_select' => ['options' => [
+            ['id' => 'jul', 'name' => 'July', 'capacity_pools' => ['july']],
+            ['id' => 'aug', 'name' => 'August', 'capacity_pools' => ['august']],
+        ]]],
+    ], [['id' => 'july', 'name' => 'July boat', 'capacity' => 3], ['id' => 'august', 'name' => 'August boat', 'capacity' => 4]]);
+    $answer = fn (array $data) => $this->postJson(route('forms.answer', $form->slug), $this->generateFormSubmissionData($form, $data));
+    takePlaces($form, ['program' => 'Full season'], 2);
+
+    $answer(['program' => 'Summer pass', 'months' => ['July', 'August']])->assertSuccessful();
+    $answer(['program' => 'Summer pass', 'months' => ['July']])->assertStatus(422)
+        ->assertJsonValidationErrors(['months' => '“July” is no longer available.']);
+    $answer(['program' => 'Full season'])->assertStatus(422)
+        ->assertJsonValidationErrors(['program' => '“Full season” is no longer available.']);
+    $answer(['program' => 'Summer pass', 'months' => ['August']])->assertSuccessful();
+
+    $served = $this->getJson(route('open.forms.show', $form->slug))->assertSuccessful()->json();
+    expect(servedOption($served, 'program', 'Full season')['full'])->toBeTrue()
+        ->and(servedOption($served, 'months', 'August')['full'])->toBeTrue()
+        ->and(collect($served['settings']['capacity_pools'])->pluck('taken', 'id')->all())->toBe(['july' => 3, 'august' => 4]);
+});
+
+it('serves the team each pool with its places taken, respondents no pools, and does not save the counts back', function () {
+    $form = capacityForm($this, [seasonField(['capacity_show_remaining' => true])], [seasonPool()]);
     takePlaces($form, ['season' => 'Early bird']);
 
     $team = $this->getJson(route('open.forms.show', $form->slug))->assertSuccessful()->json();
-    expect(collect($team['properties'])->firstWhere('id', 'season'))->toMatchArray(['shared_capacity' => 2, 'shared_taken' => 1])
-        ->and(servedOption($team, 'season', 'Early bird'))->toMatchArray(['full' => true, 'remaining' => 0, 'taken' => 1, 'capacity' => 1]);
+    expect($team['settings']['capacity_pools'])->toBe([array_merge(seasonPool(), ['taken' => 1])])
+        ->and(servedOption($team, 'season', 'Early bird'))->toMatchArray(['full' => true, 'remaining' => 0, 'taken' => 1, 'capacity' => 1, 'capacity_pools' => ['season']])
+        ->and(servedOption($team, 'season', 'Regular'))->toMatchArray(['full' => false, 'remaining' => 1])->not->toHaveKey('taken');
 
     $this->putJson(route('open.forms.update', $form->id), $team)->assertSuccessful();
-    expect(collect($form->fresh()->properties)->firstWhere('id', 'season'))->not->toHaveKey('shared_taken');
+    expect($form->fresh()->settings['capacity_pools'])->toBe([seasonPool()]);
 
     auth()->logout();
     takePlaces($form, ['season' => 'Regular']);
     $served = $this->getJson(route('forms.show', $form->slug))->assertSuccessful()->json();
-    expect(collect($served['properties'])->firstWhere('id', 'season'))->not->toHaveKeys(['shared_capacity', 'shared_taken'])
-        ->and(servedOption($served, 'season', 'Regular'))->toMatchArray(['full' => true, 'remaining' => 0])->not->toHaveKey('taken')
+    expect($served['settings'])->not->toHaveKey('capacity_pools')
+        ->and(servedOption($served, 'season', 'Regular'))->toMatchArray(['full' => true, 'remaining' => 0])->not->toHaveKeys(['taken', 'capacity_pools'])
         ->and(servedOption($served, 'season', 'Summer'))->not->toHaveKeys(['full', 'remaining']);
 });
 
-it('does not serve respondents shared places that no option shares yet', function () {
-    $season = seasonField();
-    $season['select']['options'] = array_map(fn ($option) => array_diff_key($option, ['shares_capacity' => true]), $season['select']['options']);
-    $form = capacityForm($this, [$season]);
+it('ignores a pool an option names that the form does not have, or that has no limit', function (array $pools) {
+    $form = capacityForm($this, [seasonField()], $pools);
     auth()->logout();
 
     $served = $this->getJson(route('forms.show', $form->slug))->assertSuccessful()->json();
-    expect(collect($served['properties'])->firstWhere('id', 'season'))->not->toHaveKey('shared_capacity');
+    expect(servedOption($served, 'season', 'Regular'))->not->toHaveKeys(['full', 'capacity_pools']);
+    $this->postJson(route('forms.answer', $form->slug), $this->generateFormSubmissionData($form, ['season' => 'Regular']))->assertSuccessful();
+})->with(['a pool the form does not have' => [[]], 'a pool without a limit' => [[['id' => 'season', 'name' => 'Season', 'capacity' => null]]]]);
+
+it('counts the places a pool without a limit has taken, for the team, and serves respondents none of its ids', function () {
+    $pool = ['id' => 'boat', 'name' => 'Boat', 'capacity' => null];
+    $form = capacityForm($this, [[
+        'id' => 'taster', 'name' => 'Taster', 'type' => 'select',
+        'select' => ['options' => [['id' => 'one', 'name' => 'One evening', 'capacity_pools' => ['boat']]]],
+    ]], [$pool]);
+    takePlaces($form, ['taster' => 'One evening'], 2);
+
+    $team = $this->getJson(route('open.forms.show', $form->slug))->assertSuccessful()->json();
+    expect($team['settings']['capacity_pools'])->toBe([array_merge($pool, ['taken' => 2])]);
+
+    auth()->logout();
+    $served = $this->getJson(route('forms.show', $form->slug))->assertSuccessful()->json();
+    expect(servedOption($served, 'taster', 'One evening'))->not->toHaveKeys(['capacity_pools', 'full']);
 });
 
-it('rejects shared places that are not valid', function (array $field, string $error) {
+it('duplicates a form with shared places, and saves its fields without its settings', function () {
+    $form = capacityForm($this, [seasonField()], [seasonPool()]);
+
+    $copy = $this->postJson(route('open.forms.duplicate', $form->id))->assertSuccessful()->json('new_form');
+    expect($copy['settings']['capacity_pools'])->toBe([array_merge(seasonPool(), ['taken' => 0])])
+        ->and(servedOption($copy, 'season', 'Regular')['capacity_pools'])->toBe(['season']);
+
+    $data = $form->fresh()->toArray();
+    unset($data['settings']);
+    $this->putJson(route('open.forms.update', $form->id), $data)->assertSuccessful();
+    expect($form->fresh()->settings['capacity_pools'])->toBe([seasonPool()]);
+});
+
+it('serves respondents no pools an option names that the form does not have', function () {
+    $form = capacityForm($this, [[
+        'id' => 'taster', 'name' => 'Taster', 'type' => 'select',
+        'select' => ['options' => [['id' => 'one', 'name' => 'One evening', 'capacity_pools' => ['gone']]]],
+    ]]);
+    auth()->logout();
+
+    $served = $this->getJson(route('forms.show', $form->slug))->assertSuccessful()->json();
+    expect(servedOption($served, 'taster', 'One evening'))->not->toHaveKey('capacity_pools');
+});
+
+it('rejects shared places that are not valid in a form an agent writes', function () {
+    $definitions = app(\App\Service\Forms\AgentFormDefinition::class);
+    $definition = $definitions->defaults();
+    $definition['settings'] = ['capacity_pools' => [['id' => 'boat', 'name' => 'Boat', 'capacity' => '5']]];
+
+    try {
+        $definitions->validate($definition);
+        $errors = [];
+    } catch (\Illuminate\Validation\ValidationException $e) {
+        $errors = $e->errors();
+    }
+    expect($errors)->toHaveKey('settings.capacity_pools.0.capacity');
+});
+
+it('rejects shared places that are not valid', function (array $field, array $pools, string $error) {
     $form = capacityForm($this, []);
     $data = $form->toArray();
     $data['properties'][] = $field;
+    $data['settings'] = array_merge($data['settings'] ?? [], ['capacity_pools' => $pools]);
+    $index = count($data['properties']) - 1;
 
     $this->putJson(route('open.forms.update', $form->id), $data)
         ->assertStatus(422)
-        ->assertJsonValidationErrors(['properties.' . (count($data['properties']) - 1) . ".$error"]);
+        ->assertJsonValidationErrors([str_replace('{field}', "properties.$index", $error)]);
 })->with([
-    'negative shared places' => [seasonField(['shared_capacity' => -1]), 'shared_capacity'],
-    'sharing that is not true or false' => [classField([], ['shares_capacity' => 'yes']), 'select.options.0.shares_capacity'],
-    'shared places on a field whose id is only digits' => [seasonField(['id' => '42']), 'id'],
+    'a negative pool capacity' => [classField(), [['id' => 'a', 'name' => 'A', 'capacity' => -1]], 'settings.capacity_pools.0.capacity'],
+    'a pool capacity given as text' => [classField(), [['id' => 'a', 'name' => 'A', 'capacity' => '5']], 'settings.capacity_pools.0.capacity'],
+    'a pool id with other characters' => [classField(), [['id' => 'a b', 'name' => 'A', 'capacity' => 1]], 'settings.capacity_pools.0.id'],
+    'two pools with one id' => [classField(), [seasonPool(), seasonPool()], 'settings.capacity_pools.1.id'],
+    'an option naming a pool the form does not have' => [seasonField(), [], '{field}.select.options.0.capacity_pools'],
+    'an option naming a pool twice' => [classField([], ['capacity_pools' => ['season', 'season']]), [seasonPool()], '{field}.select.options.0.capacity_pools'],
+    'pools on a field whose id is only digits' => [seasonField(['id' => '42']), [seasonPool()], '{field}.id'],
 ]);

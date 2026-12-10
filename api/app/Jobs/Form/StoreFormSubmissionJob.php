@@ -255,7 +255,7 @@ class StoreFormSubmissionJob implements ShouldQueue
             $limits = null;
             if (!$this->isPartial && ($this->form->max_submissions_count || FormOptionCapacity::formHasCapacity($this->form))) {
                 $limits = Form::query()->whereKey($this->form->id)->lockForUpdate()
-                    ->first(['id', 'max_submissions_count', 'properties']);
+                    ->first(['id', 'max_submissions_count', 'properties', 'settings']);
             }
 
             if ($recordToUpdate = $this->resolveRecordToUpdate($this->submissionData)) {
