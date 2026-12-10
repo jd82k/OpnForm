@@ -78,6 +78,13 @@ class FormResource extends JsonResource
             'server_time' => now()->toIso8601ZuluString('millisecond'),
         ]);
 
+        if (!$userIsFormOwner) {
+            $data['properties'] = array_values(array_filter(
+                $data['properties'] ?? [],
+                fn ($property) => !(is_array($property) && ($property['internal'] ?? false) === true)
+            ));
+        }
+
         $data['no_branding'] = app(BrandingPolicy::class)->canRemoveFormBranding($this->resource);
 
         return $data;
