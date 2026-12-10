@@ -206,6 +206,12 @@ abstract class UserFormRequest extends \Illuminate\Foundation\Http\FormRequest
             'settings' => 'nullable|array',
             'settings.navigation_arrows' => 'sometimes|boolean',
             'settings.auto_next' => 'sometimes|boolean',
+            // Places shared by options of any field (see FormOptionCapacity)
+            'settings.capacity_pools' => 'sometimes|array|max:50',
+            'settings.capacity_pools.*' => 'array',
+            'settings.capacity_pools.*.id' => ['required', 'string', 'distinct', 'regex:/^[A-Za-z0-9_-]{1,64}$/'],
+            'settings.capacity_pools.*.name' => 'nullable|string|max:255',
+            'settings.capacity_pools.*.capacity' => 'present|nullable|integer:strict|min:0',
 
             // Analytics
             'analytics' => 'nullable|array',

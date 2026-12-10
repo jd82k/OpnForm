@@ -45,6 +45,11 @@ class FormDataNormalizer
             $data['title'] = Str::substr(trim($data['title']), 0, 255);
         }
 
+        // The team's view of a form shows how many places each pool has taken: not stored
+        if (array_key_exists('settings', $data)) {
+            $data['settings'] = FormOptionCapacity::settingsWithoutCounts($data['settings']);
+        }
+
         if (isset($data['properties']) && is_array($data['properties'])) {
             $data = $this->migrateObsoleteNonFields($data);
             $data['properties'] = $this->normalizeProperties($data['properties'], $backfillPropertyIds);

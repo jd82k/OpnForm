@@ -29,22 +29,28 @@ const properties = [
   },
 ]
 
-// A season field: Early bird and Regular share one place, Summer has no limit
+// One boat seat shared by Early bird and Regular of a season field and by the taster evening of
+// another field; Summer has no limit
+const boatSettings = { capacity_pools: [{ id: "boat", name: "Boat seats", capacity: 1 }] }
 const seasonProperties = [
   {
-    id: "season", name: "Season", type: "select", hidden: false, required: true, without_dropdown: true,
-    capacity_show_remaining: true, shared_capacity: 1,
+    id: "season", name: "Season", type: "select", hidden: false, required: false, without_dropdown: true,
+    capacity_show_remaining: true,
     select: {
       options: [
-        { id: "Early bird", name: "Early bird", shares_capacity: true },
-        { id: "Regular", name: "Regular", shares_capacity: true },
+        { id: "Early bird", name: "Early bird", capacity_pools: ["boat"] },
+        { id: "Regular", name: "Regular", capacity_pools: ["boat"] },
         { id: "Summer", name: "Summer" },
       ],
     },
   },
+  {
+    id: "taster", name: "Taster", type: "select", hidden: false, required: false, without_dropdown: true,
+    select: { options: [{ id: "One evening", name: "One evening", capacity_pools: ["boat"] }] },
+  },
 ]
 
-async function createForm(request: APIRequestContext, fields: object[] = properties) {
+async function createForm(request: APIRequestContext, fields: object[] = properties, settings: object = {}) {
   const login = await request.post(`${API_BASE_URL}/login`, {
     data: { email: "e2e@example.test", password: "Abcd@1234", remember: false },
     headers: { Accept: "application/json" },
@@ -79,7 +85,7 @@ async function createForm(request: APIRequestContext, fields: object[] = propert
       auto_save: false,
       captcha_provider: "recaptcha",
       seo_meta: {},
-      settings: {},
+      settings,
       computed_variables: [],
     },
   })
@@ -136,8 +142,8 @@ test("two respondents choosing the last place: the second is told it is gone, ke
   await expect(second.getByText("Thank you.")).toBeVisible()
 })
 
-test("options sharing places are all greyed out as Full once one of them takes the last place", async ({ page, request }) => {
-  const form = await createForm(request, seasonProperties)
+test("options sharing places, in any question, are all greyed out as Full once one of them takes the last place", async ({ page, request }) => {
+  const form = await createForm(request, seasonProperties, boatSettings)
   await page.goto(`/forms/${form.slug}`)
 
   await expect(classChoice(page, "Early bird")).toContainText("Places left: 1")
@@ -147,7 +153,7 @@ test("options sharing places are all greyed out as Full once one of them takes t
   await expect(page.getByText("Thank you.")).toBeVisible()
 
   await page.goto(`/forms/${form.slug}`)
-  for (const name of ["Early bird", "Regular"]) {
+  for (const name of ["Early bird", "Regular", "One evening"]) {
     await expect(classChoice(page, name)).toHaveAttribute("aria-disabled", "true")
     await expect(classChoice(page, name)).toContainText("Full")
   }

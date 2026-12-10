@@ -122,19 +122,35 @@
                   />
                 </div>
 
-                <!-- Shares the field's places with the other options marked -->
-                <UButton
-                  v-if="limitPlaces && Number.isInteger(field.shared_capacity)"
-                  icon="i-heroicons-link"
-                  :color="option.shares_capacity ? 'primary' : 'neutral'"
-                  :variant="option.shares_capacity ? 'soft' : 'ghost'"
-                  size="2xs"
-                  :class="['shrink-0 transition-opacity', option.shares_capacity ? '' : 'opacity-50 hover:opacity-100']"
-                  :title="option.shares_capacity ? 'Shares the places below with the other options marked. Click to stop' : 'Share the places below with the other options marked'"
-                  :aria-pressed="option.shares_capacity === true"
-                  :data-testid="`option_${index}_shares_capacity`"
-                  @click="toggleOptionSharesCapacity(index)"
-                />
+                <!-- The form's shared places it takes from -->
+                <UPopover v-if="limitPlaces && pools.length > 0">
+                  <UButton
+                    icon="i-heroicons-link"
+                    :color="optionPoolIds(option).length ? 'primary' : 'neutral'"
+                    :variant="optionPoolIds(option).length ? 'soft' : 'ghost'"
+                    size="2xs"
+                    :class="['shrink-0 transition-opacity', optionPoolIds(option).length ? '' : 'opacity-50 hover:opacity-100']"
+                    :title="poolsTitle(option)"
+                    :data-testid="`option_${index}_pools`"
+                  />
+                  <template #content>
+                    <div
+                      class="p-3 space-y-2 w-60"
+                      :data-testid="`option_${index}_pools_menu`"
+                    >
+                      <p class="text-xs text-neutral-500">
+                        Each time “{{ option.name }}” is chosen, it takes a place from
+                      </p>
+                      <UCheckbox
+                        v-for="pool in pools"
+                        :key="pool.id"
+                        :model-value="optionPoolIds(option).includes(pool.id)"
+                        :label="pool.name || 'Shared places'"
+                        @update:model-value="toggleOptionPool(index, pool.id, $event === true)"
+                      />
+                    </div>
+                  </template>
+                </UPopover>
 
                 <!-- Exclusive, such as "None of the above" (multi-select only) -->
                 <UButton
@@ -230,28 +246,67 @@
             help="{count} stands for the number of places left"
             :max-char-limit="255"
           />
-          <div class="flex items-end gap-2">
-            <TextInput
-              :model-value="field.shared_capacity ?? ''"
-              name="shared_capacity"
-              native-type="number"
-              :min="0"
-              wrapper-class="mb-0 flex-1"
+          <!-- The form's shared places, for options of any field -->
+          <div
+            class="space-y-2"
+            data-testid="capacity-pools"
+          >
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              Shared places
+            </label>
+            <div
+              v-for="(pool, poolIndex) in pools"
+              :key="pool.id"
+              class="flex items-center gap-2"
+            >
+              <TextInput
+                :model-value="pool.name"
+                :name="`pool_${poolIndex}_name`"
+                wrapper-class="mb-0 flex-1 min-w-0"
+                size="xs"
+                placeholder="Name, such as Boat seats"
+                :accessible-label="`Name of shared places ${poolIndex + 1}`"
+                @update:model-value="updatePool(poolIndex, { name: $event })"
+              />
+              <span
+                v-if="Number.isInteger(pool.taken)"
+                class="text-xs text-neutral-400 whitespace-nowrap"
+                :title="`${pool.taken} place(s) taken by completed submissions`"
+                :data-testid="`pool_${poolIndex}_taken`"
+              >{{ pool.taken }} /</span>
+              <TextInput
+                :model-value="pool.capacity ?? ''"
+                :name="`pool_${poolIndex}_capacity`"
+                native-type="number"
+                :min="0"
+                wrapper-class="mb-0 w-20"
+                size="xs"
+                placeholder="No limit"
+                :accessible-label="`Places in ${pool.name || 'shared places'}`"
+                @update:model-value="updatePoolCapacity(poolIndex, $event)"
+              />
+              <UButton
+                icon="i-heroicons-trash"
+                color="error"
+                variant="ghost"
+                size="2xs"
+                class="shrink-0 opacity-50 hover:opacity-100 transition-opacity"
+                :title="`Remove ${pool.name || 'these shared places'}`"
+                @click="removePool(poolIndex)"
+              />
+            </div>
+            <UButton
+              icon="i-heroicons-plus"
+              label="Add shared places"
+              color="neutral"
+              variant="outline"
               size="xs"
-              label="Places shared by several options"
-              placeholder="None"
-              @update:model-value="updateSharedCapacity"
+              block
+              data-testid="add-capacity-pool"
+              @click="addPool"
             />
-            <span
-              v-if="Number.isInteger(field.shared_taken) && Number.isInteger(field.shared_capacity)"
-              class="text-xs text-neutral-400 whitespace-nowrap pb-2"
-              data-testid="shared-taken"
-            >{{ field.shared_taken }} taken</span>
+            <InputHelp help="Shared places belong to the whole form, such as the seats of a boat: options of any question can take from them. Pick them for an option with its link button. Each option chosen takes one place from each of its shared places, and is full when its own places or any of its shared places run out. A submission changed to another option of the same shared places keeps its place." />
           </div>
-          <InputHelp
-            v-if="Number.isInteger(field.shared_capacity)"
-            help="Mark the options that share them with the link button. Each of them ticked takes one of these places. A submission changed to another of them keeps its place. An option can have places of its own as well: it is full when either runs out."
-          />
           <InputHelp help="Only completed submissions count, and deleting one frees its place. A full option stays greyed out or hidden whatever its logic rule says. Your team can still choose it when editing a submission. Save the form to test changes." />
         </template>
       </div>
@@ -360,6 +415,12 @@ const options = computed({
   }
 })
 
+// The form's shared places (see FormOptionCapacity): in its settings, for options of any field
+const pools = computed(() => {
+  const list = props.form?.settings?.capacity_pools
+  return Array.isArray(list) ? list : []
+})
+
 // Computed properties
 const isFocused = computed(() => props.form?.presentation_style === 'focused')
 
@@ -408,20 +469,16 @@ function updateOptionName(index, value) {
   options.value = newOptions
 }
 
-// Places per option (see option-states.js): shown while any option has a capacity or once turned on
+// Places per option (see option-states.js): shown while any option has places or once turned on
 const limitPlacesOn = ref(false)
-const limitPlaces = computed(() => limitPlacesOn.value || Number.isInteger(props.field.shared_capacity)
-  || options.value.some(option => Number.isInteger(option.capacity) || option.shares_capacity === true))
+const limitPlaces = computed(() => limitPlacesOn.value
+  || options.value.some(option => Number.isInteger(option.capacity) || option.capacity_pools?.length > 0))
 
 function onLimitPlacesChange(value) {
   limitPlacesOn.value = value
   if (value) return
-  options.value = options.value.map((option) => {
-    const rest = { ...option }
-    delete rest.shares_capacity
-    return withCapacity(rest, null)
-  })
-  for (const key of ['capacity_full_state', 'capacity_full_note', 'capacity_show_remaining', 'capacity_remaining_text', 'shared_capacity']) {
+  options.value = options.value.map(option => withCapacity(withoutPools(option), null))
+  for (const key of ['capacity_full_state', 'capacity_full_note', 'capacity_show_remaining', 'capacity_remaining_text']) {
     delete props.field[key]
   }
 }
@@ -435,8 +492,8 @@ function withCapacity(option, capacity) {
 }
 
 // The preview's full and places left worked out again from the submissions the form was loaded
-// with: the fewer of the option's own places left and the field's shared ones, if it shares them
-function recounted(option) {
+// with: the fewest of the option's own places left and those of its shared places
+function recounted(option, field = props.field) {
   const updated = { ...option }
   delete updated.full
   delete updated.remaining
@@ -444,9 +501,10 @@ function recounted(option) {
   if (Number.isInteger(updated.capacity) && Number.isInteger(updated.taken)) {
     left.push(Math.max(0, updated.capacity - updated.taken))
   }
-  const field = props.field
-  if (updated.shares_capacity === true && Number.isInteger(field.shared_capacity) && Number.isInteger(field.shared_taken)) {
-    left.push(Math.max(0, field.shared_capacity - field.shared_taken))
+  for (const pool of pools.value) {
+    if (updated.capacity_pools?.includes(pool.id) && Number.isInteger(pool.capacity)) {
+      left.push(Math.max(0, pool.capacity - (Number.isInteger(pool.taken) ? pool.taken : 0)))
+    }
   }
   if (left.length === 0) return updated
   updated.full = Math.min(...left) === 0
@@ -454,27 +512,89 @@ function recounted(option) {
   return updated
 }
 
-watch(() => [props.field.capacity_show_remaining, props.field.shared_capacity], () => {
+watch(() => props.field.capacity_show_remaining, () => {
   if (!limitPlaces.value) return
-  const updated = options.value.map(recounted)
+  const updated = options.value.map(option => recounted(option))
   // Opening another field's settings changes nothing
   if (JSON.stringify(updated) !== JSON.stringify(options.value)) options.value = updated
 })
 
-function updateSharedCapacity(value) {
+// Shared places changed: the options of every field that take from them
+watch(() => JSON.stringify(pools.value), () => {
+  for (const property of props.form?.properties || []) {
+    const list = property?.[property?.type]?.options
+    if (!Array.isArray(list) || !list.some(option => option?.capacity_pools?.length > 0)) continue
+    const updated = list.map(option => recounted(option, property))
+    if (JSON.stringify(updated) !== JSON.stringify(list)) {
+      property[property.type] = { ...property[property.type], options: updated }
+    }
+  }
+})
+
+function setPools(list) {
+  if (!props.form) return
+  // Settings saved empty come back as a list, which would lose the key
+  if (!props.form.settings || Array.isArray(props.form.settings)) props.form.settings = {}
+  if (list.length > 0) props.form.settings.capacity_pools = list
+  else delete props.form.settings.capacity_pools
+}
+
+function addPool() {
   limitPlacesOn.value = true
+  const ids = new Set(pools.value.map(pool => pool.id))
+  let id = `pool_${Date.now().toString(36)}`
+  while (ids.has(id)) id += '_'
+  setPools([...pools.value, { id, name: `Shared places ${pools.value.length + 1}`, capacity: null }])
+}
+
+function updatePool(poolIndex, changes) {
+  const list = [...pools.value]
+  list[poolIndex] = { ...list[poolIndex], ...changes }
+  setPools(list)
+}
+
+function updatePoolCapacity(poolIndex, value) {
   const number = value === '' || value === null || value === undefined ? null : Number(value)
-  if (Number.isInteger(number) && number >= 0) {
-    props.field.shared_capacity = number
-  } else {
-    delete props.field.shared_capacity
+  updatePool(poolIndex, { capacity: Number.isInteger(number) && number >= 0 ? number : null })
+}
+
+// Removing shared places takes them off every option of the form that took from them
+function removePool(poolIndex) {
+  const id = pools.value[poolIndex].id
+  setPools(pools.value.filter((_, i) => i !== poolIndex))
+  for (const property of props.form?.properties || []) {
+    const list = property?.[property?.type]?.options
+    if (!Array.isArray(list) || !list.some(option => option?.capacity_pools?.includes(id))) continue
+    property[property.type] = {
+      ...property[property.type],
+      options: list.map(option => recounted(withoutPools(option, id), property))
+    }
   }
 }
 
-function toggleOptionSharesCapacity(index) {
+// The option without the shared places given, or without any
+function withoutPools(option, id = null) {
+  const updated = { ...option }
+  const kept = id === null ? [] : (updated.capacity_pools || []).filter(poolId => poolId !== id)
+  delete updated.capacity_pools
+  if (kept.length > 0) updated.capacity_pools = kept
+  return updated
+}
+
+function optionPoolIds(option) {
+  return pools.value.filter(pool => option.capacity_pools?.includes(pool.id)).map(pool => pool.id)
+}
+
+function poolsTitle(option) {
+  const names = pools.value.filter(pool => option.capacity_pools?.includes(pool.id)).map(pool => pool.name)
+  return names.length > 0 ? `Takes a place from ${names.join(', ')}. Click to change` : 'Take places from shared places'
+}
+
+function toggleOptionPool(index, id, on) {
   const newOptions = [...options.value]
-  const { shares_capacity: shares, ...option } = newOptions[index]
-  newOptions[index] = recounted(shares ? option : { ...option, shares_capacity: true })
+  const option = withoutPools(newOptions[index], id)
+  if (on) option.capacity_pools = [...(option.capacity_pools || []), id]
+  newOptions[index] = recounted(option)
   options.value = newOptions
 }
 
@@ -499,11 +619,10 @@ const renameWarnings = computed(() => options.value
   .map(option => ({ option, saved: savedOptions.get(option.id) }))
   .filter(({ option, saved }) => saved && saved.name !== option.name && saved.taken > 0)
   .map(({ option, saved }) => `${saved.taken} submission(s) chose “${saved.name}”: once renamed to “${option.name}”, they no longer count toward its places.`)
-  .concat(props.field.shared_taken > 0
-    ? options.value
-      .filter(option => option.shares_capacity === true && savedOptions.get(option.id)?.name !== undefined && savedOptions.get(option.id).name !== option.name)
-      .map(option => `Submissions that chose “${savedOptions.get(option.id).name}” no longer count toward the shared places once it is renamed to “${option.name}”.`)
-    : []))
+  .concat(options.value
+    .filter(option => savedOptions.get(option.id)?.name !== undefined && savedOptions.get(option.id).name !== option.name
+      && pools.value.some(pool => option.capacity_pools?.includes(pool.id) && pool.taken > 0))
+    .map(option => `Submissions that chose “${savedOptions.get(option.id).name}” no longer take shared places once it is renamed to “${option.name}”.`)))
 
 function toggleOptionExclusive(index) {
   const newOptions = [...options.value]
