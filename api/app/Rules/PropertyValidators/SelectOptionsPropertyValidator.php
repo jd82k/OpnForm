@@ -100,8 +100,13 @@ class SelectOptionsPropertyValidator implements PropertyValidatorInterface
                 $errors[$key] = 'This text must be at most 255 characters.';
             }
         }
+        $shared = $property['shared_capacity'] ?? null;
+        if ($shared !== null && (!is_int($shared) || $shared < 0)) {
+            $errors['shared_capacity'] = 'The shared places must be a whole number of at least 0, or empty for none.';
+        }
         $limited = collect(FormOptionStates::options($property))
-            ->contains(fn ($option) => FormOptionCapacity::capacity($option) !== null);
+            ->contains(fn ($option) => FormOptionCapacity::capacity($option) !== null)
+            || FormOptionCapacity::shared($property) !== [];
         if ($limited && (!is_string($property['id'] ?? null) || !FormOptionCapacity::isFieldId($property['id']))) {
             $errors['id'] = 'Options can have places only on a field whose id has letters, digits, - or _, and is not only digits.';
         }
@@ -139,6 +144,10 @@ class SelectOptionsPropertyValidator implements PropertyValidatorInterface
         $capacity = $option['capacity'] ?? null;
         if ($capacity !== null && (!is_int($capacity) || $capacity < 0)) {
             $errors['capacity'] = 'The capacity must be a whole number of at least 0, or empty for no limit.';
+        }
+        $shares = $option['shares_capacity'] ?? null;
+        if ($shares !== null && !is_bool($shares)) {
+            $errors['shares_capacity'] = 'Sharing the places must be true or false.';
         }
 
         // Validate option image based on display mode

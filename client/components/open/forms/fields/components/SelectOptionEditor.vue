@@ -122,6 +122,20 @@
                   />
                 </div>
 
+                <!-- Shares the field's places with the other options marked -->
+                <UButton
+                  v-if="limitPlaces && Number.isInteger(field.shared_capacity)"
+                  icon="i-heroicons-link"
+                  :color="option.shares_capacity ? 'primary' : 'neutral'"
+                  :variant="option.shares_capacity ? 'soft' : 'ghost'"
+                  size="2xs"
+                  :class="['shrink-0 transition-opacity', option.shares_capacity ? '' : 'opacity-50 hover:opacity-100']"
+                  :title="option.shares_capacity ? 'Shares the places below with the other options marked. Click to stop' : 'Share the places below with the other options marked'"
+                  :aria-pressed="option.shares_capacity === true"
+                  :data-testid="`option_${index}_shares_capacity`"
+                  @click="toggleOptionSharesCapacity(index)"
+                />
+
                 <!-- Exclusive, such as "None of the above" (multi-select only) -->
                 <UButton
                   v-if="field.type === 'multi_select'"
@@ -215,6 +229,28 @@
             placeholder="Places left: {count}"
             help="{count} stands for the number of places left"
             :max-char-limit="255"
+          />
+          <div class="flex items-end gap-2">
+            <TextInput
+              :model-value="field.shared_capacity ?? ''"
+              name="shared_capacity"
+              native-type="number"
+              :min="0"
+              wrapper-class="mb-0 flex-1"
+              size="xs"
+              label="Places shared by several options"
+              placeholder="None"
+              @update:model-value="updateSharedCapacity"
+            />
+            <span
+              v-if="Number.isInteger(field.shared_taken) && Number.isInteger(field.shared_capacity)"
+              class="text-xs text-neutral-400 whitespace-nowrap pb-2"
+              data-testid="shared-taken"
+            >{{ field.shared_taken }} taken</span>
+          </div>
+          <InputHelp
+            v-if="Number.isInteger(field.shared_capacity)"
+            help="Mark the options that share them with the link button. Each of them ticked takes one of these places. A submission changed to another of them keeps its place. An option can have places of its own as well: it is full when either runs out."
           />
           <InputHelp help="Only completed submissions count, and deleting one frees its place. A full option stays greyed out or hidden whatever its logic rule says. Your team can still choose it when editing a submission. Save the form to test changes." />
         </template>
@@ -374,37 +410,73 @@ function updateOptionName(index, value) {
 
 // Places per option (see option-states.js): shown while any option has a capacity or once turned on
 const limitPlacesOn = ref(false)
-const limitPlaces = computed(() => limitPlacesOn.value || options.value.some(option => Number.isInteger(option.capacity)))
+const limitPlaces = computed(() => limitPlacesOn.value || Number.isInteger(props.field.shared_capacity)
+  || options.value.some(option => Number.isInteger(option.capacity) || option.shares_capacity === true))
 
 function onLimitPlacesChange(value) {
   limitPlacesOn.value = value
   if (value) return
-  options.value = options.value.map(option => withCapacity(option, null))
-  for (const key of ['capacity_full_state', 'capacity_full_note', 'capacity_show_remaining', 'capacity_remaining_text']) {
+  options.value = options.value.map((option) => {
+    const rest = { ...option }
+    delete rest.shares_capacity
+    return withCapacity(rest, null)
+  })
+  for (const key of ['capacity_full_state', 'capacity_full_note', 'capacity_show_remaining', 'capacity_remaining_text', 'shared_capacity']) {
     delete props.field[key]
   }
 }
 
 // The option with the capacity given (null for none), and the preview's full and places left
-// worked out again from the submissions the form was loaded with
 function withCapacity(option, capacity) {
   const updated = { ...option }
   delete updated.capacity
+  if (capacity !== null) updated.capacity = capacity
+  return recounted(updated)
+}
+
+// The preview's full and places left worked out again from the submissions the form was loaded
+// with: the fewer of the option's own places left and the field's shared ones, if it shares them
+function recounted(option) {
+  const updated = { ...option }
   delete updated.full
   delete updated.remaining
-  if (capacity === null) return updated
-  updated.capacity = capacity
-  if (Number.isInteger(option.taken)) {
-    updated.full = option.taken >= capacity
-    if (props.field.capacity_show_remaining) updated.remaining = Math.max(0, capacity - option.taken)
+  const left = []
+  if (Number.isInteger(updated.capacity) && Number.isInteger(updated.taken)) {
+    left.push(Math.max(0, updated.capacity - updated.taken))
   }
+  const field = props.field
+  if (updated.shares_capacity === true && Number.isInteger(field.shared_capacity) && Number.isInteger(field.shared_taken)) {
+    left.push(Math.max(0, field.shared_capacity - field.shared_taken))
+  }
+  if (left.length === 0) return updated
+  updated.full = Math.min(...left) === 0
+  if (field.capacity_show_remaining) updated.remaining = Math.min(...left)
   return updated
 }
 
-watch(() => props.field.capacity_show_remaining, () => {
-  if (!options.value.some(option => Number.isInteger(option.capacity))) return
-  options.value = options.value.map(option => Number.isInteger(option.capacity) ? withCapacity(option, option.capacity) : option)
+watch(() => [props.field.capacity_show_remaining, props.field.shared_capacity], () => {
+  if (!limitPlaces.value) return
+  const updated = options.value.map(recounted)
+  // Opening another field's settings changes nothing
+  if (JSON.stringify(updated) !== JSON.stringify(options.value)) options.value = updated
 })
+
+function updateSharedCapacity(value) {
+  limitPlacesOn.value = true
+  const number = value === '' || value === null || value === undefined ? null : Number(value)
+  if (Number.isInteger(number) && number >= 0) {
+    props.field.shared_capacity = number
+  } else {
+    delete props.field.shared_capacity
+  }
+}
+
+function toggleOptionSharesCapacity(index) {
+  const newOptions = [...options.value]
+  const { shares_capacity: shares, ...option } = newOptions[index]
+  newOptions[index] = recounted(shares ? option : { ...option, shares_capacity: true })
+  options.value = newOptions
+}
 
 function updateOptionCapacity(index, value) {
   // Stays on while the box is emptied to type another number
@@ -426,7 +498,12 @@ const renameWarnings = computed(() => options.value
   .filter(option => Number.isInteger(option.capacity))
   .map(option => ({ option, saved: savedOptions.get(option.id) }))
   .filter(({ option, saved }) => saved && saved.name !== option.name && saved.taken > 0)
-  .map(({ option, saved }) => `${saved.taken} submission(s) chose “${saved.name}”: once renamed to “${option.name}”, they no longer count toward its places.`))
+  .map(({ option, saved }) => `${saved.taken} submission(s) chose “${saved.name}”: once renamed to “${option.name}”, they no longer count toward its places.`)
+  .concat(props.field.shared_taken > 0
+    ? options.value
+      .filter(option => option.shares_capacity === true && savedOptions.get(option.id)?.name !== undefined && savedOptions.get(option.id).name !== option.name)
+      .map(option => `Submissions that chose “${savedOptions.get(option.id).name}” no longer count toward the shared places once it is renamed to “${option.name}”.`)
+    : []))
 
 function toggleOptionExclusive(index) {
   const newOptions = [...options.value]

@@ -29,7 +29,22 @@ const properties = [
   },
 ]
 
-async function createForm(request: APIRequestContext) {
+// A season field: Early bird and Regular share one place, Summer has no limit
+const seasonProperties = [
+  {
+    id: "season", name: "Season", type: "select", hidden: false, required: true, without_dropdown: true,
+    capacity_show_remaining: true, shared_capacity: 1,
+    select: {
+      options: [
+        { id: "Early bird", name: "Early bird", shares_capacity: true },
+        { id: "Regular", name: "Regular", shares_capacity: true },
+        { id: "Summer", name: "Summer" },
+      ],
+    },
+  },
+]
+
+async function createForm(request: APIRequestContext, fields: object[] = properties) {
   const login = await request.post(`${API_BASE_URL}/login`, {
     data: { email: "e2e@example.test", password: "Abcd@1234", remember: false },
     headers: { Accept: "application/json" },
@@ -45,7 +60,7 @@ async function createForm(request: APIRequestContext) {
       title: `Option capacity ${Date.now()}`,
       visibility: "public",
       workspace_id: workspaceId,
-      properties,
+      properties: fields,
       language: "en",
       theme: "default",
       presentation_style: "classic",
@@ -119,4 +134,22 @@ test("two respondents choosing the last place: the second is told it is gone, ke
   await classChoice(second, "Monday").click()
   await second.getByRole("button", { name: "Submit" }).click()
   await expect(second.getByText("Thank you.")).toBeVisible()
+})
+
+test("options sharing places are all greyed out as Full once one of them takes the last place", async ({ page, request }) => {
+  const form = await createForm(request, seasonProperties)
+  await page.goto(`/forms/${form.slug}`)
+
+  await expect(classChoice(page, "Early bird")).toContainText("Places left: 1")
+  await expect(classChoice(page, "Regular")).toContainText("Places left: 1")
+  await classChoice(page, "Early bird").click()
+  await page.getByRole("button", { name: "Submit" }).click()
+  await expect(page.getByText("Thank you.")).toBeVisible()
+
+  await page.goto(`/forms/${form.slug}`)
+  for (const name of ["Early bird", "Regular"]) {
+    await expect(classChoice(page, name)).toHaveAttribute("aria-disabled", "true")
+    await expect(classChoice(page, name)).toContainText("Full")
+  }
+  await expect(classChoice(page, "Summer")).not.toHaveAttribute("aria-disabled", "true")
 })
