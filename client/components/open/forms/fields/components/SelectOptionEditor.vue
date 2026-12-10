@@ -524,10 +524,19 @@ function onAllowCreationChange(val) {
   props.field.allow_creation = val
 }
 
+// Fields whose focused selector was turned off only because radio buttons were turned on
+const selectorOffForRadio = new WeakSet()
+
 function onWithoutDropdownChange(val) {
   props.field.without_dropdown = val
+  const field = toRaw(props.field)
   if (props.field.without_dropdown) {
+    if (props.field.use_focused_selector == null) selectorOffForRadio.add(field)
     props.field.use_focused_selector = false
+  } else if (selectorOffForRadio.has(field)) {
+    // Radio buttons turned off again: the field is as it was
+    selectorOffForRadio.delete(field)
+    delete props.field.use_focused_selector
   }
 }
 
