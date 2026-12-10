@@ -65,7 +65,12 @@
             "searchOrTypeToCreateNew": "بحث أو اكتب لإضافة خيار جديد",
             "typeSomethingToAddAnOption": "اكتب شيءً لإضافة خيار جديد",
             "noOptionAvailable": "لا يوجد خيارات متاحة",
-            "create": "إضافة"
+            "create": "إضافة",
+            "other": "أخرى",
+            "optionNoLongerAvailable": "الخيار «{option}» لم يعد متاحًا.",
+            "noOptionsAvailableNow": "لا توجد خيارات متاحة حاليًا.",
+            "optionFull": "ممتلئ",
+            "placesLeft": "الأماكن المتبقية: {count}"
         },
         "fileInput": {
             "cancelUpload": "إلغاء الرفع",

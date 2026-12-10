@@ -28,6 +28,8 @@ class FormSubmissionResource extends JsonResource
 
         if (!$this->publiclyAccessed) {
             $this->addExtraData();
+        } else {
+            $this->data = array_diff_key($this->data ?? [], array_flip($this->form->internalFieldIds()));
         }
 
         $privateData = [
@@ -44,6 +46,9 @@ class FormSubmissionResource extends JsonResource
         return array_merge([
             'data' => $this->data,
             'completion_time' => $this->completion_time,
+            // Whether the respondent's own submission was completed: a completed one keeps the
+            // places it took in options with a capacity (FormOptionCapacity)
+            'status' => $this->status,
         ], ($this->publiclyAccessed) ? [] : $privateData);
     }
 
@@ -58,6 +63,7 @@ class FormSubmissionResource extends JsonResource
         $extraData = [
             'status' => $this->status,
             'created_at' => $this->created_at->toDateTimeString(),
+            'completed_at' => $this->completed_at?->toDateTimeString(),
             'id' => $this->id,
             'submission_id' => SubmissionUrlService::getSubmissionIdentifier($this->resource)
         ];

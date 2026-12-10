@@ -52,6 +52,9 @@ class EventServiceProvider extends ServiceProvider
             NotifyFormSubmission::class,
             \App\Listeners\Forms\InvalidateFormSubmissionCache::class,
         ],
+        \App\Events\Forms\FormSubmissionUpdated::class => [
+            \App\Listeners\Forms\InvalidateFormSubmissionCache::class,
+        ],
         FormSubmissionDeleting::class => [
             DeleteFormSubmissionFiles::class,
         ],
@@ -97,6 +100,13 @@ class EventServiceProvider extends ServiceProvider
      */
     public function boot()
     {
-        //
+        \Illuminate\Support\Facades\Event::listen(
+            \App\Events\Models\FormSubmissionSaved::class,
+            \App\Listeners\Forms\ForgetOptionCapacityCounts::class
+        );
+        // Once the row is gone: while deleting, a form served meanwhile would still count it
+        \App\Models\Forms\FormSubmission::deleted(
+            fn ($submission) => \App\Listeners\Forms\ForgetOptionCapacityCounts::forget($submission)
+        );
     }
 }

@@ -5,13 +5,21 @@ namespace App\Service\Forms;
 use App\Models\Forms\Form;
 use App\Models\Forms\FormSubmission;
 use App\Service\Formulas\ComputedVariableEvaluator;
+use Carbon\Carbon;
+use DateTimeInterface;
 use Illuminate\Support\Facades\DB;
 
 class FormLogicConditionChecker
 {
+    /** The id and type conditions on the current time refer to, in place of a field */
+    public const CURRENT_DATE_TIME = 'current_date_time';
+
     private ?array $computedValues = null;
 
     private array $dateFields = [];
+
+    /** The moment conditions on the current time are decided at; the current time if not set */
+    private ?DateTimeInterface $now = null;
 
     public function __construct(private ?array $conditions, private ?array $formData)
     {
@@ -24,14 +32,18 @@ class FormLogicConditionChecker
 
     /**
      * Check conditions with computed variable support
+     *
+     * @param  DateTimeInterface|null  $now  The moment to decide conditions on the current time at, e.g.
+     *                                       when the submission was made; the current time if null
      */
-    public static function conditionsMetWithForm(?array $conditions, array $formData, ?Form $form): bool
+    public static function conditionsMetWithForm(?array $conditions, array $formData, ?Form $form, ?DateTimeInterface $now = null): bool
     {
         // Submission input must never override a declared computed variable.
         foreach ($form?->computed_variables ?? [] as $variable) {
             unset($formData[$variable['id']]);
         }
         $checker = new self($conditions, $formData);
+        $checker->now = $now;
         foreach ($form?->properties ?? [] as $property) {
             if (($property['type'] ?? null) === 'date') {
                 $checker->dateFields[$property['id']] = $property;
@@ -198,9 +210,38 @@ class FormLogicConditionChecker
                 return $this->matrixConditionMet($propertyCondition, $value);
             case 'payment':
                 return $this->paymentConditionMet($propertyCondition, $value);
+            case self::CURRENT_DATE_TIME:
+                return $this->currentTimeConditionMet($propertyCondition);
         }
 
         return false;
+    }
+
+    /**
+     * Compare the current time, by this server's clock, to a moment. Keep in sync with the browser's
+     * FormLogicConditionChecker, which follows this server's clock.
+     */
+    /** The moment conditions are decided at: the one given, or the current time. */
+    private function moment(): Carbon
+    {
+        return Carbon::instance($this->now ?? now());
+    }
+
+    private function currentTimeConditionMet(array $propertyCondition): bool
+    {
+        $now = (float) $this->moment()->getTimestampMs();
+        $moment = FormDateValue::comparisonValue($propertyCondition['value'] ?? null, true);
+        if ($moment === null) {
+            return false;
+        }
+
+        return match ($propertyCondition['operator'] ?? null) {
+            'before' => $now < $moment,
+            'after' => $now > $moment,
+            'on_or_before' => $now <= $moment,
+            'on_or_after' => $now >= $moment,
+            default => false,
+        };
     }
 
     /**
@@ -409,7 +450,7 @@ class FormLogicConditionChecker
         }
         $fieldDate = date('Y-m-d', strtotime($fieldValue));
 
-        return $fieldDate <= now()->toDateString() && $fieldDate >= now()->subDays(7)->toDateString();
+        return $fieldDate <= $this->moment()->toDateString() && $fieldDate >= $this->moment()->subDays(7)->toDateString();
     }
 
     private function checkPastMonth($condition, $fieldValue): bool
@@ -419,7 +460,7 @@ class FormLogicConditionChecker
         }
         $fieldDate = date('Y-m-d', strtotime($fieldValue));
 
-        return $fieldDate <= now()->toDateString() && $fieldDate >= now()->subMonths(1)->toDateString();
+        return $fieldDate <= $this->moment()->toDateString() && $fieldDate >= $this->moment()->subMonths(1)->toDateString();
     }
 
     private function checkPastYear($condition, $fieldValue): bool
@@ -429,7 +470,7 @@ class FormLogicConditionChecker
         }
         $fieldDate = date('Y-m-d', strtotime($fieldValue));
 
-        return $fieldDate <= now()->toDateString() && $fieldDate >= now()->subYears(1)->toDateString();
+        return $fieldDate <= $this->moment()->toDateString() && $fieldDate >= $this->moment()->subYears(1)->toDateString();
     }
 
     private function checkNextWeek($condition, $fieldValue): bool
@@ -439,7 +480,7 @@ class FormLogicConditionChecker
         }
         $fieldDate = date('Y-m-d', strtotime($fieldValue));
 
-        return $fieldDate >= now()->toDateString() && $fieldDate <= now()->addDays(7)->toDateString();
+        return $fieldDate >= $this->moment()->toDateString() && $fieldDate <= $this->moment()->addDays(7)->toDateString();
     }
 
     private function checkNextMonth($condition, $fieldValue): bool
@@ -449,7 +490,7 @@ class FormLogicConditionChecker
         }
         $fieldDate = date('Y-m-d', strtotime($fieldValue));
 
-        return $fieldDate >= now()->toDateString() && $fieldDate <= now()->addMonths(1)->toDateString();
+        return $fieldDate >= $this->moment()->toDateString() && $fieldDate <= $this->moment()->addMonths(1)->toDateString();
     }
 
     private function checkNextYear($condition, $fieldValue): bool
@@ -459,7 +500,7 @@ class FormLogicConditionChecker
         }
         $fieldDate = date('Y-m-d', strtotime($fieldValue));
 
-        return $fieldDate >= now()->toDateString() && $fieldDate <= now()->addYears(1)->toDateString();
+        return $fieldDate >= $this->moment()->toDateString() && $fieldDate <= $this->moment()->addYears(1)->toDateString();
     }
 
     private function checkAtLeastXDaysAgo($condition, $fieldValue): bool
@@ -485,7 +526,7 @@ class FormLogicConditionChecker
         }
 
         // Create target date by subtracting days from today
-        $targetDate = now()->subDays($daysBefore)->toDateString();
+        $targetDate = $this->moment()->subDays($daysBefore)->toDateString();
 
         // Return true if fieldDate is on or before the target date (X days before today)
         return $fieldDate <= $targetDate;
@@ -514,7 +555,7 @@ class FormLogicConditionChecker
         }
 
         // Create target date by adding days to today
-        $targetDate = now()->addDays($daysAfter)->toDateString();
+        $targetDate = $this->moment()->addDays($daysAfter)->toDateString();
 
         // Return true if fieldDate is on or after the target date (X days after today)
         return $fieldDate >= $targetDate;
@@ -543,8 +584,8 @@ class FormLogicConditionChecker
         }
 
         // Create target date by subtracting days from today
-        $targetDate = now()->subDays($daysBefore)->toDateString();
-        $today = now()->toDateString();
+        $targetDate = $this->moment()->subDays($daysBefore)->toDateString();
+        $today = $this->moment()->toDateString();
 
         // Return true if fieldDate is between target date (X days ago) and today (inclusive)
         return $fieldDate >= $targetDate && $fieldDate <= $today;
@@ -573,8 +614,8 @@ class FormLogicConditionChecker
         }
 
         // Create target date by adding days to today
-        $targetDate = now()->addDays($daysAfter)->toDateString();
-        $today = now()->toDateString();
+        $targetDate = $this->moment()->addDays($daysAfter)->toDateString();
+        $today = $this->moment()->toDateString();
 
         // Return true if fieldDate is between today and target date (X days from now) (inclusive)
         return $fieldDate >= $today && $fieldDate <= $targetDate;

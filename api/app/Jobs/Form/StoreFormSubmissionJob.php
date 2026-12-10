@@ -2,7 +2,9 @@
 
 namespace App\Jobs\Form;
 
+use App\Events\Forms\FormSubmissionUpdated;
 use App\Events\Forms\FormSubmitted;
+use App\Exceptions\MaxSubmissionsReachedException;
 use App\Http\Requests\AnswerFormRequest;
 use App\Service\Storage\FileUploadPathService;
 use App\Models\Forms\Form;
@@ -10,16 +12,22 @@ use App\Models\Forms\FormSubmission;
 use App\Service\Billing\Feature;
 use App\Service\Forms\FormAutoIncrementSequence;
 use App\Service\Forms\FormLogicPropertyResolver;
+use App\Service\Forms\FormOptionCapacity;
 use App\Service\Forms\SubmissionAttribution;
 use App\Service\Storage\StorageFileNameParser;
+use DateTimeInterface;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\Jobs\SyncJob;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Stevebauman\Purify\Facades\Purify;
 
 /**
@@ -54,11 +62,32 @@ class StoreFormSubmissionJob implements ShouldQueue
     public ?int $submissionId = null;
 
     /**
-     * When true, allows updating a completed submission (admin edit path only).
+     * When true, allows updating a completed submission and writing internal fields (form owner edit path only).
      */
     public bool $allowCompletedUpdate = false;
 
+    /**
+     * When true, a form owner is changing the answers: the form's integrations (notifications,
+     * webhooks, sheets) are not run again, as they are for a new or respondent-edited submission.
+     */
+    public bool $editedByOwner = false;
+
+    /** Whether the submission was already completed before this save. */
+    private bool $wasCompleted = false;
+
     private ?float $submittedAt = null;
+
+    /**
+     * The moment the form's logic is decided at, when not the moment of this save: for staff editing
+     * a completed submission, when it was made (UpdateFormSubmissionRequest::momentOf).
+     */
+    public ?DateTimeInterface $logicMoment = null;
+
+    /**
+     * Whether a submission matching an existing one on the form's "update matching fields" updates
+     * it. A submission the team adds is always a new one.
+     */
+    public bool $matchExistingRecord = true;
     private ?array $formData = null;
     private ?int $completionTime = null;
     private bool $isPartial = false;
@@ -66,6 +95,8 @@ class StoreFormSubmissionJob implements ShouldQueue
     private ?string $submitterIp = null;
     private array $attribution = [];
     private array $storedMeta = [];
+    private ?string $completedAt = null;
+    private bool $isResubmission = false;
     private array $prefilledFileCopies = [];
 
     /**
@@ -89,12 +120,23 @@ class StoreFormSubmissionJob implements ShouldQueue
     {
         $this->extractMetadata();
         $this->formData = $this->getFormData();
+        if (!$this->allowCompletedUpdate) {
+            // Only the form's team fills internal fields: drop what a respondent sent.
+            $this->formData = array_diff_key($this->formData, array_flip($this->form->internalFieldIds()));
+        }
         $this->addHiddenPrefills($this->formData);
         $this->storeSubmission($this->formData);
         $this->formData['submission_id'] = $this->submissionId;
-        if (!$this->isPartial) {
+        // The team completing a partial submission is its first completion, so it runs the integrations
+        if ($this->editedByOwner && $this->wasCompleted) {
+            event(new FormSubmissionUpdated($this->form, $this->submissionId));
+        } elseif (!$this->isPartial) {
             $event = new FormSubmitted($this->form, $this->formData, $this->storedMeta);
             $event->submittedAt = $this->submittedAt;
+            $event->completedAt = $this->completedAt;
+            $event->isResubmission = $this->isResubmission;
+            // Its integrations decide their logic as at the moment it was made, as given by the team
+            $event->submissionMadeAt = $this->logicMoment;
             event($event);
         }
     }
@@ -154,7 +196,7 @@ class StoreFormSubmissionJob implements ShouldQueue
      */
     private function resolveRecordToUpdate(array $submissionData)
     {
-        if (!$this->form->workspace?->hasFeature(Feature::EDITABLE_SUBMISSIONS) || !isset($this->form->database_fields_update) || $this->submissionId) {
+        if (!$this->matchExistingRecord || !$this->form->workspace?->hasFeature(Feature::EDITABLE_SUBMISSIONS) || !isset($this->form->database_fields_update) || $this->submissionId) {
             return null;
         }
 
@@ -205,6 +247,17 @@ class StoreFormSubmissionJob implements ShouldQueue
     private function storeSubmission(array &$formData)
     {
         DB::transaction(function () use (&$formData) {
+            // Lock the form before anything else is read: on MySQL a transaction reads from the
+            // moment of its first read, so a count made later would miss a submission saved
+            // while this one waited for the lock. The team's saves lock it too, so that every
+            // path locks the form before the submission (the auto increment locks it later). The
+            // limits are read again under the lock, in case the form was changed meanwhile.
+            $limits = null;
+            if (!$this->isPartial && ($this->form->max_submissions_count || FormOptionCapacity::formHasCapacity($this->form))) {
+                $limits = Form::query()->whereKey($this->form->id)->lockForUpdate()
+                    ->first(['id', 'max_submissions_count', 'properties']);
+            }
+
             if ($recordToUpdate = $this->resolveRecordToUpdate($this->submissionData)) {
                 $this->submissionId = $recordToUpdate;
                 $this->isClientProvidedSubmissionId = true;
@@ -221,12 +274,31 @@ class StoreFormSubmissionJob implements ShouldQueue
                 ) {
                     return;
                 }
+
+                if (!$this->allowCompletedUpdate) {
+                    // A respondent saving their submission again keeps what the team wrote in internal fields
+                    $formData = array_replace(
+                        $formData,
+                        array_intersect_key($submission->data ?? [], array_flip($this->form->internalFieldIds()))
+                    );
+                }
             } else {
                 $submission = new FormSubmission();
                 $submission->form_id = $this->form->id;
             }
 
             $isNewSubmission = !$submission->exists;
+            $this->isResubmission = $submission->status === FormSubmission::STATUS_COMPLETED;
+            $this->wasCompleted = $submission->exists && $submission->status === FormSubmission::STATUS_COMPLETED;
+
+            // The form's team (allowCompletedUpdate) may complete a submission over the limits.
+            if ($limits && FormOptionCapacity::formHasCapacity($limits)) {
+                // An answer of the respondent's own naming a limited option is saved as that option, so it counts
+                $formData = FormOptionCapacity::withOptionNames($limits, $formData);
+            }
+            if ($limits && !$this->allowCompletedUpdate) {
+                $this->ensureWithinLimits($limits, $submission, $formData);
+            }
 
             if ($this->isPartial) {
                 foreach ($formData as $fieldId => $value) {
@@ -259,6 +331,12 @@ class StoreFormSubmissionJob implements ShouldQueue
                 }
             }
 
+            // The moment it was first completed, as its logic was decided (not when a queued job
+            // runs): editing a completed submission keeps it
+            if (!$this->isPartial && $submission->status !== FormSubmission::STATUS_COMPLETED) {
+                $submission->completed_at = $this->logicAt() ?? now();
+            }
+
             $submission->data = $formData;
             $submission->completion_time = $this->completionTime;
             $submission->status = $this->isPartial
@@ -271,6 +349,10 @@ class StoreFormSubmissionJob implements ShouldQueue
 
             $existingMeta = $submission->meta ?? [];
             $metaChanged = false;
+
+            if (!$this->isPartial && !$this->isResubmission && $this->submittedAt !== null) {
+                $submission->submitted_at = Carbon::createFromTimestampUTC($this->submittedAt);
+            }
 
             if ($this->prefilledFileCopies !== []) {
                 $existingMeta['prefilled_files'] = array_replace($existingMeta['prefilled_files'] ?? [], $this->prefilledFileCopies);
@@ -294,7 +376,52 @@ class StoreFormSubmissionJob implements ShouldQueue
             $submission->save();
             $this->submissionId = $submission->id;
             $this->storedMeta = $submission->meta ?? [];
+            $this->completedAt = $submission->submitted_at?->toIso8601ZuluString();
         });
+    }
+
+    /**
+     * With a maximum number of submissions or options with a capacity, count again, the form locked,
+     * before saving: the checks made when the request came in are not enough when several
+     * respondents submit the last places at the same time. A job run by a queue worker, whose
+     * respondent was already told it was saved, is saved anyway; one run while the respondent waits
+     * (handle() called directly, dispatchSync or the sync queue) is refused.
+     */
+    private function ensureWithinLimits(Form $limits, FormSubmission $submission, array $formData): void
+    {
+        $completing = $submission->status !== FormSubmission::STATUS_COMPLETED;
+        $over = null;
+
+        if ($completing && $limits->max_submissions_count) {
+            $completed = FormSubmission::query()
+                ->where('form_id', $this->form->id)
+                ->where('status', FormSubmission::STATUS_COMPLETED)
+                ->count();
+            if ($completed >= $limits->max_submissions_count) {
+                $over = new MaxSubmissionsReachedException();
+            }
+        }
+
+        if ($over === null && FormOptionCapacity::formHasCapacity($limits)) {
+            // An edit keeps the places its completed submission already has
+            $had = $completing ? [] : ($submission->data ?? []);
+            $full = FormOptionCapacity::fullAnswers($limits, $formData, $had, $submission->exists ? $submission->id : null);
+            if ($full !== []) {
+                $over = ValidationException::withMessages(collect($full)->map(
+                    fn (array $names) => array_map(fn ($name) => "“{$name}” is no longer available.", $names)
+                )->all());
+            }
+        }
+
+        if ($over === null) {
+            return;
+        }
+        if ($this->job !== null && !$this->job instanceof SyncJob) {
+            Log::warning('Queued submission saved over a limit of its form', ['form_id' => $this->form->id]);
+
+            return;
+        }
+        throw $over;
     }
 
     /**
@@ -303,16 +430,18 @@ class StoreFormSubmissionJob implements ShouldQueue
      * - Clean \ in select id values
      * - Stores file and replace value with url
      * - Generate auto increment id & unique id features for rich text field
+     * - Drop the answers to fields hidden by logic, before storing their files
      */
     private function getFormData()
     {
         $data = $this->submissionData;
         $finalData = [];
         $properties = collect($this->form->properties);
+        $hiddenByLogic = $this->fieldsHiddenByLogic();
 
         foreach ($data as $answerKey => $answerValue) {
             $field = $properties->where('id', $answerKey)->first();
-            if (!$field) {
+            if (!$field || in_array($answerKey, $hiddenByLogic, true)) {
                 continue;
             }
 
@@ -381,7 +510,8 @@ class StoreFormSubmissionJob implements ShouldQueue
                 $finalData[$field['id']] = substr($answerValue, 2);
             }
         }
-        return $finalData;
+
+        return array_replace($finalData, $this->storedAnswersStillHidden($hiddenByLogic));
     }
 
     // This is use when updating a record, and file uploads aren't changed.
@@ -488,14 +618,63 @@ class StoreFormSubmissionJob implements ShouldQueue
     }
 
     /**
-     * Adds prefill from hidden fields
+     * The fields whose answers are not kept, as the form's logic hides them (see
+     * FormLogicPropertyResolver::fieldsHiddenByLogic). A respondent may fill a field in, then change
+     * an answer so that the field is hidden: its answer is still sent, but it is neither validated
+     * nor shown in notifications, so it is not kept either. They are decided from the answers as
+     * sent and as at the moment the submission was made, as when validated. A partial submission
+     * keeps every answer, as the respondent may still change theirs.
+     */
+    private function logicAt(): ?DateTimeInterface
+    {
+        if ($this->logicMoment !== null) {
+            return $this->logicMoment;
+        }
+
+        return $this->submittedAt === null ? null : Carbon::createFromTimestampMs((int) round($this->submittedAt * 1000));
+    }
+
+    private function fieldsHiddenByLogic(): array
+    {
+        if ($this->isPartial) {
+            return [];
+        }
+
+        return FormLogicPropertyResolver::fieldsHiddenByLogic($this->submissionData, $this->form, $this->logicAt());
+    }
+
+    /**
+     * The stored answers of a completed submission, saved again, to fields that logic hid before
+     * this save as well as after it: they stay as they were. Such an answer was kept before logic
+     * hid its field (the form's logic may have changed since), and this save does not take it
+     * away. A field this save hides loses its answer, and an answer sent to a field hidden all
+     * along is not kept. A draft's answers were never checked against the logic, so none is kept.
+     */
+    private function storedAnswersStillHidden(array $hiddenByLogic): array
+    {
+        $submissionId = $this->submissionId ?? $this->resolveRecordToUpdate($this->submissionData);
+        $submission = ($hiddenByLogic && $submissionId) ? $this->form->submissions()->find($submissionId) : null;
+        if (!$submission || $submission->status !== FormSubmission::STATUS_COMPLETED) {
+            return [];
+        }
+
+        $stored = $submission->data ?? [];
+        // At the same moment as this save, so that only a changed answer makes it hide a field
+        $hiddenBefore = FormLogicPropertyResolver::fieldsHiddenByLogic($stored, $this->form, $this->logicAt());
+
+        return array_intersect_key($stored, array_flip(array_intersect($hiddenByLogic, $hiddenBefore)));
+    }
+
+    /**
+     * Adds prefill from hidden fields: those that carry a hidden value. A field the form's logic
+     * hides gets no default value, as its answer is not kept.
      *
      * @param  AnswerFormRequest  $request
      */
     private function addHiddenPrefills(array &$formData): void
     {
         collect($this->form->properties)->filter(function ($property) {
-            return FormLogicPropertyResolver::isHidden($property, $this->submissionData, $this->form);
+            return FormLogicPropertyResolver::carriesHiddenValue($property);
         })->each(function (array $property) use (&$formData) {
             // If a value is already set, we don't do anything for this property
             if (array_key_exists($property['id'], $formData) && $formData[$property['id']] !== '' && $formData[$property['id']] !== [] && !is_null($formData[$property['id']])) {

@@ -65,7 +65,12 @@
             "searchOrTypeToCreateNew": "Suchen oder Text eingeben, um Neues zu erstellen",
             "typeSomethingToAddAnOption": "Text eingeben, um eine Option hinzuzufügen",
             "noOptionAvailable": "Keine Option verfügbar",
-            "create": "Erstellen"
+            "create": "Erstellen",
+            "other": "Sonstiges",
+            "optionNoLongerAvailable": "„{option}“ ist nicht mehr verfügbar.",
+            "noOptionsAvailableNow": "Derzeit sind keine Optionen verfügbar.",
+            "optionFull": "Ausgebucht",
+            "placesLeft": "Freie Plätze: {count}"
         },
         "fileInput": {
             "cancelUpload": "Upload abbrechen",

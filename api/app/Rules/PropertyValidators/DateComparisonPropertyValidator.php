@@ -2,7 +2,9 @@
 
 namespace App\Rules\PropertyValidators;
 
+use App\Service\Forms\FormOptionStates;
 use App\Service\Forms\FormDateValue;
+use App\Service\Forms\FormLogicConditionChecker;
 
 /** Validate date operands in both display logic and custom validation. */
 class DateComparisonPropertyValidator implements PropertyValidatorInterface
@@ -21,10 +23,21 @@ class DateComparisonPropertyValidator implements PropertyValidatorInterface
             }
         }
         $errors = [];
-        foreach ([
+        $paths = [
             'logic.conditions' => $property['logic']['conditions'] ?? null,
             'validation.error_conditions.conditions' => $property['validation']['error_conditions']['conditions'] ?? null,
-        ] as $path => $conditions) {
+        ];
+        // The rules of a select's options and of its Other (see FormOptionStates)
+        $type = $property['type'] ?? null;
+        if (in_array($type, ['select', 'multi_select'], true)) {
+            foreach (is_array($property[$type]['options'] ?? null) ? $property[$type]['options'] : [] as $i => $option) {
+                $paths["{$type}.options.{$i}.logic.conditions"] = is_array($option) ? ($option['logic']['conditions'] ?? null) : null;
+            }
+            if (FormOptionStates::allowsOther($property)) {
+                $paths['other_option.logic.conditions'] = is_array($property['other_option'] ?? null) ? ($property['other_option']['logic']['conditions'] ?? null) : null;
+            }
+        }
+        foreach ($paths as $path => $conditions) {
             $count = 0;
             $this->validateDates($conditions, $path, $references, $errors, 0, $count);
         }
@@ -55,6 +68,13 @@ class DateComparisonPropertyValidator implements PropertyValidatorInterface
             return;
         }
         $conditionValue = $condition['value'] ?? null;
+        if (is_array($conditionValue) && ($conditionValue['property_meta']['type'] ?? null) === FormLogicConditionChecker::CURRENT_DATE_TIME) {
+            // The current time is compared to a fixed moment only
+            if (FormDateValue::timestamp($conditionValue['value'] ?? null) === null) {
+                $errors[$path.'.value.value'] = 'Choose a valid ISO date and time.';
+            }
+            return;
+        }
         if (! is_array($conditionValue) || ($conditionValue['property_meta']['type'] ?? null) !== 'date'
             || ! in_array($conditionValue['operator'] ?? null, ['equals', 'before', 'after', 'on_or_before', 'on_or_after'], true)) {
             return;

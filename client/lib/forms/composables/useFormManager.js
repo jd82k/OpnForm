@@ -16,8 +16,9 @@ import { useIsIframe } from '~/composables/useIsIframe'
 import { useAmplitude } from '~/composables/useAmplitude'
 import { useConfetti } from '~/composables/useConfetti'
 import { useFieldState } from './useFieldState'
-import { useComputedVariables } from '~/composables/forms/useComputedVariables'
+import { useOptionAnswers } from './useOptionAnswers'
 import { useSubmissionAttribution } from './useSubmissionAttribution'
+import { setServerTime, refreshCurrentTime } from '~/lib/forms/current-time.js'
 
 /**
  * @fileoverview Main orchestrator composable for form operations.
@@ -56,16 +57,22 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
   // --- Initialize services that depend on config and form data ---
   // Create a reactive reference to the form data for dependent composables to watch
   const formDataRef = computed(() => form.data())
-  const computedVariables = useComputedVariables(computed(() => config.value), formDataRef)
   const submissionAttribution = useSubmissionAttribution()
+
+  // The answers of the completed submission being edited: they keep the places of options with a
+  // capacity (see option-states.js)
+  const heldAnswers = ref({})
 
   // Centralized field state (single instance per manager)
   const fieldState = useFieldState(
     formDataRef,
     computed(() => config.value),
     computed(() => strategy.value),
-    computed(() => computedVariables.values.value)
+    heldAnswers
   )
+
+  // Takes away choices of options that cannot be chosen now (see option-states.js)
+  const optionAnswers = useOptionAnswers(config, form, formDataRef, strategy, () => state.isProcessing, heldAnswers)
 
   // Instantiate pending submission service (handles localStorage saving)
   const pendingSubmissionService = usePendingSubmission(config, formDataRef)
@@ -80,7 +87,7 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
 
   // --- Instantiate Other Composables (Services) ---
   const timer = useFormTimer(pendingSubmissionService)
-  const initialization = useFormInitialization(config, form, pendingSubmissionService)
+  const initialization = useFormInitialization(config, form, pendingSubmissionService, heldAnswers)
   // Structure adapter (hot-swappable)
   const structure = shallowRef(null)
 
@@ -109,6 +116,7 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
 
   function restorePendingSubmission() {
     if (!initialization.restorePendingSubmission()) return false
+    optionAnswers.settle(true)
     replaceStructure()
     return true
   }
@@ -155,6 +163,7 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
 
     try {
       submissionAttribution.captureIframeAttribution(options.urlParams)
+      optionAnswers.reset()
       const initializationPromise = initialization.initialize({ ...options })
 
       if (options.eagerStructure) {
@@ -163,7 +172,10 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
         timer.start()
       }
 
-      await initializationPromise
+      const source = await initializationPromise
+      // Choices from URL parameters and default values go without a notice; from the stored answers
+      // of a submission staff edit (defaultData), with one
+      optionAnswers.settle(source !== 'new' || !!options.defaultData)
       if (!options.eagerStructure) {
         timer.reset()
         timer.start()
@@ -443,9 +455,14 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
     })
   }
   
-  // Clean up when component using the manager is unmounted
   if (import.meta.client) {
+    // Logic can depend on the current time: decide it again every 30 seconds, by the server's clock
+    if (toValue(config)?.server_time) setServerTime(toValue(config).server_time)
+    const currentTimeRefresh = setInterval(refreshCurrentTime, 30000)
+
+    // Clean up when component using the manager is unmounted
     onBeforeUnmount(() => {
+      clearInterval(currentTimeRefresh)
       if (toValue(config).enable_partial_submissions && strategy.value.submission.enablePartialSubmissions) {
         partialSubmissionService.stopSync()
       }
@@ -475,7 +492,11 @@ export function useFormManager(initialFormConfig, initialMode = FormMode.LIVE, o
     // Composables (Expose if direct access needed, often not necessary)
     structure,
     fieldState,     // Expose centralized field state service
-    computedValues: computed(() => computedVariables.values.value),
+    countedAnswers: fieldState.countedAnswers, // Answers to fields logic does not hide, for mentions
+    optionStates: fieldState.optionStatesById, // Select options' states, by field id (see option-states.js)
+    optionNotices: optionAnswers.notices, // Options taken away from the respondent's answers, by field id
+    heldAnswers, // The answers of the completed submission being edited, which keep their places
+    computedValues: fieldState.computedValues, // Computed variables' values from the answers that count
     payment,        // Expose payment service
 
     // Core Methods

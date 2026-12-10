@@ -2,6 +2,9 @@
 
 namespace App\Rules\PropertyValidators;
 
+use App\Service\Forms\FormOptionCapacity;
+use App\Service\Forms\FormOptionStates;
+
 /**
  * Validates select and multi-select options including image support.
  * Ensures options have required fields and validates images based on display mode.
@@ -46,6 +49,8 @@ class SelectOptionsPropertyValidator implements PropertyValidatorInterface
             }
         }
 
+        $errors += $this->validateCapacitySettings($property);
+
         // Validate options array
         $options = $property[$type]['options'] ?? null;
         $allowsCreation = ($property['allow_creation'] ?? false) === true;
@@ -80,6 +85,40 @@ class SelectOptionsPropertyValidator implements PropertyValidatorInterface
     }
 
     /**
+     * The field's settings for its options' capacities (see FormOptionCapacity).
+     */
+    private function validateCapacitySettings(array $property): array
+    {
+        $errors = [];
+        $state = $property['capacity_full_state'] ?? null;
+        if ($state !== null && !in_array($state, ['closed', 'hidden'], true)) {
+            $errors['capacity_full_state'] = 'A full option must be closed or hidden.';
+        }
+        foreach (['capacity_full_note', 'capacity_remaining_text'] as $key) {
+            $text = $property[$key] ?? null;
+            if ($text !== null && (!is_string($text) || mb_strlen($text) > 255)) {
+                $errors[$key] = 'This text must be at most 255 characters.';
+            }
+        }
+        $shared = $property['shared_capacity'] ?? null;
+        if ($shared !== null && (!is_int($shared) || $shared < 0)) {
+            $errors['shared_capacity'] = 'The shared places must be a whole number of at least 0, or empty for none.';
+        }
+        $limited = collect(FormOptionStates::options($property))
+            ->contains(fn ($option) => FormOptionCapacity::capacity($option) !== null)
+            || FormOptionCapacity::shared($property) !== [];
+        if ($limited && (!is_string($property['id'] ?? null) || !FormOptionCapacity::isFieldId($property['id']))) {
+            $errors['id'] = 'Options can have places only on a field whose id has letters, digits, - or _, and is not only digits.';
+        }
+        $show = $property['capacity_show_remaining'] ?? null;
+        if ($show !== null && !is_bool($show)) {
+            $errors['capacity_show_remaining'] = 'Showing the places left must be true or false.';
+        }
+
+        return $errors;
+    }
+
+    /**
      * Validate a single option.
      */
     private function validateOption(mixed $option, int $optionIndex, string $type, bool $requiresImage): array
@@ -99,6 +138,16 @@ class SelectOptionsPropertyValidator implements PropertyValidatorInterface
             $errors['name'] = 'The option name is required.';
         } elseif (!is_string($option['name'])) {
             $errors['name'] = 'The option name must be a string.';
+        }
+
+        // How many completed submissions may choose the option (see FormOptionCapacity)
+        $capacity = $option['capacity'] ?? null;
+        if ($capacity !== null && (!is_int($capacity) || $capacity < 0)) {
+            $errors['capacity'] = 'The capacity must be a whole number of at least 0, or empty for no limit.';
+        }
+        $shares = $option['shares_capacity'] ?? null;
+        if ($shares !== null && !is_bool($shares)) {
+            $errors['shares_capacity'] = 'Sharing the places must be true or false.';
         }
 
         // Validate option image based on display mode

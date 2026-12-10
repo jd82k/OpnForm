@@ -65,7 +65,12 @@
             "searchOrTypeToCreateNew": "Zoek of typ om nieuw aan te maken",
             "typeSomethingToAddAnOption": "Typ iets om een optie toe te voegen",
             "noOptionAvailable": "Geen optie beschikbaar",
-            "create": "Aanmaken"
+            "create": "Aanmaken",
+            "other": "Anders",
+            "optionNoLongerAvailable": "‘{option}’ is niet meer beschikbaar.",
+            "noOptionsAvailableNow": "Er zijn momenteel geen opties beschikbaar.",
+            "optionFull": "Vol",
+            "placesLeft": "Plaatsen over: {count}"
         },
         "fileInput": {
             "cancelUpload": "Upload annuleren",

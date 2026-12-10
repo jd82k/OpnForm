@@ -65,7 +65,12 @@
             "searchOrTypeToCreateNew": "தேடுக அல்லது புதிதாக உருவாக்க தட்டச்சு செய்யவும்",
             "typeSomethingToAddAnOption": "ஒரு விருப்பத்தைச் சேர்க்க ஏதாவது தட்டச்சு செய்யவும்",
             "noOptionAvailable": "விருப்பங்கள் எதுவும் இல்லை",
-            "create": "உருவாக்கு"
+            "create": "உருவாக்கு",
+            "other": "மற்றவை",
+            "optionNoLongerAvailable": "“{option}” இனி கிடைக்காது.",
+            "noOptionsAvailableNow": "தற்போது விருப்பங்கள் எதுவும் கிடைக்கவில்லை.",
+            "optionFull": "நிரம்பியது",
+            "placesLeft": "மீதமுள்ள இடங்கள்: {count}"
         },
         "fileInput": {
             "cancelUpload": "பதிவேற்றத்தை ரத்துசெய்",

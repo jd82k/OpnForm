@@ -5,6 +5,7 @@ namespace App\Rules;
 use App\Models\Forms\Form;
 use App\Service\Forms\FormLogicConditionChecker;
 use Closure;
+use DateTimeInterface;
 use Illuminate\Contracts\Validation\ValidationRule;
 
 class CustomFieldValidationRule implements ValidationRule
@@ -23,7 +24,11 @@ class CustomFieldValidationRule implements ValidationRule
      *
      * @return void
      */
-    public function __construct(public array $validation, public array $formData, public ?Form $form = null)
+    /**
+     * @param  DateTimeInterface|null  $now  The moment to decide conditions on the current time at; the
+     *                                       current time if null
+     */
+    public function __construct(public array $validation, public array $formData, public ?Form $form = null, public ?DateTimeInterface $now = null)
     {
     }
 
@@ -56,7 +61,8 @@ class CustomFieldValidationRule implements ValidationRule
             return FormLogicConditionChecker::conditionsMetWithForm(
                 $logicConditions,
                 $formDataWithContext,
-                $this->form
+                $this->form,
+                $this->now
             );
         } catch (\Throwable $e) {
             $this->errorOccurred = true;

@@ -65,7 +65,12 @@
             "searchOrTypeToCreateNew": "Pretraži ili ukucaj da kreiraš novo",
             "typeSomethingToAddAnOption": "Ukucaj nešto da dodaš opciju",
             "noOptionAvailable": "Nema dostupnih opcija",
-            "create": "Kreiraj"
+            "create": "Kreiraj",
+            "other": "Ostalo",
+            "optionNoLongerAvailable": "Opcija „{option}“ više nije dostupna.",
+            "noOptionsAvailableNow": "Trenutno nema dostupnih opcija.",
+            "optionFull": "Popunjeno",
+            "placesLeft": "Preostalo mesta: {count}"
         },
         "fileInput": {
             "cancelUpload": "Otkaži otpremanje",

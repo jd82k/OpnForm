@@ -32,11 +32,23 @@ export function createFormModeStrategy(mode) {
     // Display behaviors
     display: {
       showHiddenFields: false,
+      showInternalFields: false, // Internal fields are filled by the form's team, never by respondents
       enableDisabledFields: false,
       showFormCleanings: true,
       showFontLink: false,
       showBranding: true,
       disableFields: false,
+      // The captcha guards respondents' submissions; the form's team editing or viewing one is signed in
+      showCaptcha: true,
+      // When true, every option is shown and can be chosen, marked (Hidden) or (Closed) when it is,
+      // and no answer is taken away for it: for prefilling and viewing a submission
+      showAllOptions: false,
+      // When true, fields the form's logic hides are not shown, although showHiddenFields shows the
+      // fields hidden to carry a value: for staff editing a submission, who follow the form's logic
+      hideFieldsHiddenByLogic: false,
+      // When true, an option with no place left can still be chosen, marked full: for staff, who may
+      // go over an option's capacity
+      overCapacity: false,
       // When true, UI should force classic presentation regardless of form config
       forceClassicPresentation: false
     },
@@ -88,6 +100,7 @@ export function createFormModeStrategy(mode) {
       
       strategy.display.showHiddenFields = true
       strategy.display.enableDisabledFields = true
+      strategy.display.showAllOptions = true
       strategy.display.showBranding = false
       strategy.display.forceClassicPresentation = true
       
@@ -95,11 +108,16 @@ export function createFormModeStrategy(mode) {
       break
 
     case FormMode.EDIT:
-      // Editing submission - same validation as LIVE mode, but show hidden fields
-      // This ensures edit mode behaves like live mode for validation
+      // Editing submission - same validation and logic as LIVE mode, but show the fields hidden to
+      // carry a value and the internal fields, and let options go over their capacity. Time
+      // conditions are decided as at the submission's moment (EditSubmissionModal)
       strategy.display.showHiddenFields = true
+      strategy.display.hideFieldsHiddenByLogic = true
+      strategy.display.showInternalFields = true
+      strategy.display.overCapacity = true
       strategy.display.forceClassicPresentation = true
       strategy.display.showBranding = false
+      strategy.display.showCaptcha = false
       strategy.submission.enablePartialSubmissions = false
       break
 
@@ -131,11 +149,14 @@ export function createFormModeStrategy(mode) {
       // Read only mode - no validation, no submission, fields are disabled
       strategy.validation.validateOnNextPage = false
       strategy.display.showHiddenFields = true
+      strategy.display.showInternalFields = true
       strategy.validation.validateOnSubmit = false
       strategy.validation.performActualSubmission = false
       strategy.display.disableFields = true
+      strategy.display.showAllOptions = true
       strategy.display.forceClassicPresentation = true
       strategy.display.showBranding = false
+      strategy.display.showCaptcha = false
       strategy.submission.enablePartialSubmissions = false
       break
     

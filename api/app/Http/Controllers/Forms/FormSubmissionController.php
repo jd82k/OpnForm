@@ -3,8 +3,9 @@
 namespace App\Http\Controllers\Forms;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\AnswerFormRequest;
 use App\Http\Requests\FormSubmissionExportRequest;
+use App\Http\Requests\StoreTeamSubmissionRequest;
+use App\Http\Requests\UpdateFormSubmissionRequest;
 use App\Http\Resources\FormSubmissionResource;
 use App\Http\Resources\ExportJobStatusResource;
 use App\Jobs\Form\StoreFormSubmissionJob;
@@ -61,8 +62,13 @@ class FormSubmissionController extends Controller
             }
         }
 
-        // Default ordering by created_at desc
-        $query->orderByDesc('created_at');
+        if (request()->get('sort') === 'completed_at') {
+            // Latest completed first; submissions from before completed_at was recorded use created_at
+            $query->orderByRaw('COALESCE(completed_at, created_at) DESC')->orderByDesc('id');
+        } else {
+            // Default ordering by created_at desc
+            $query->orderByDesc('created_at');
+        }
 
         // Use configurable per_page, default to 50 for better performance
         $perPage = min((int) request()->get('per_page', 100), 100);
@@ -72,21 +78,52 @@ class FormSubmissionController extends Controller
 
     public function fetch(Form $form, $submission_id)
     {
+        $this->authorize('view', $form);
+
+        if ($token = Auth::user()->currentAccessToken()) {
+            abort_unless($token->can('forms-read'), 403);
+        }
+
         $submission = $form->submissions()->where('id', $submission_id)->firstOrFail();
         $this->authorize('view', $submission);
         return new FormSubmissionResource($submission);
     }
 
-    public function update(AnswerFormRequest $request, Form $form, $submission_id)
+    /**
+     * The form's team adds a submission for someone (StoreTeamSubmissionRequest): it is completed
+     * at the moment they give, and runs the form's integrations like any new submission.
+     */
+    public function store(StoreTeamSubmissionRequest $request, Form $form)
     {
-        $submission = $form->submissions()->where('id', $submission_id)->firstOrFail();
+        $moment = $request->submittedAt();
+        $submissionData = $request->validated();
+        unset($submissionData['submitted_at']);
+        $job = new StoreFormSubmissionJob($form, $submissionData);
+        $job->allowCompletedUpdate = true;
+        $job->logicMoment = $moment;
+        $job->matchExistingRecord = false;
+        $job->handle();
+
+        $submission = $form->submissions()->findOrFail($job->getSubmissionId())->setRelation('form', $form);
+
+        return $this->success([
+            'message' => 'Submission successfully added.',
+            'data' => new FormSubmissionResource($submission),
+        ]);
+    }
+
+    public function update(UpdateFormSubmissionRequest $request, Form $form, $submission_id)
+    {
+        $submission = $request->submission();
         $submission->setRelation('form', $form);
         $this->authorize('update', $submission);
 
-        $submissionData = $request->validated();
+        $submissionData = array_merge($request->keptAnswers(), $request->validated());
         $submissionData['submission_id'] = $submission->id;
         $job = new StoreFormSubmissionJob($form, $submissionData);
         $job->allowCompletedUpdate = true;
+        $job->editedByOwner = true;
+        $job->logicMoment = UpdateFormSubmissionRequest::momentOf($submission);
         $job->handle();
 
         $submission = $submission->fresh()->setRelation('form', $form);

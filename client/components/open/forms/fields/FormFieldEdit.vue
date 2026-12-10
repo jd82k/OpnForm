@@ -82,6 +82,11 @@
           :form="form"
           :field="field"
         />
+        <OptionLogicEditor
+          class="px-4 pb-4"
+          :form="form"
+          :field="field"
+        />
       </div>
       <div v-else-if="activeTab === 'validation'">
         <custom-field-validation
@@ -108,6 +113,7 @@ import BlockOptions from './components/BlockOptions.vue'
 import BlockTypeIcon from '../components/BlockTypeIcon.vue'
 import blocksTypes from '~/data/blocks_types.json'
 import FormBlockLogicEditor from '../components/form-logic-components/FormBlockLogicEditor.vue'
+import OptionLogicEditor from '../components/form-logic-components/OptionLogicEditor.vue'
 import CustomFieldValidation from '../components/CustomFieldValidation.vue'
 
 const workingFormStore = useWorkingFormStore()
@@ -256,15 +262,18 @@ const dropdownItems = computed(() => {
 })
 defineShortcuts(extractShortcuts(dropdownItems.value))
 
+// Logic acts on what respondents see: internal fields have none, unless given some before, to be cleared
+const showsLogic = computed(() => !field.value?.internal || !!field.value?.logic?.actions?.length)
+
 const activeTab = computed({
-  get: () => workingFormStore.selectedFieldTab,
+  get: () => (!showsLogic.value && workingFormStore.selectedFieldTab === 'logic') ? 'options' : workingFormStore.selectedFieldTab,
   set: value => workingFormStore.selectedFieldTab = value,
 })
 
 const tabItems = computed(() => {
   const commonTabs = [
     { label: 'Options', value: 'options' },
-    { label: 'Logic', value: 'logic' },
+    ...(showsLogic.value ? [{ label: 'Logic', value: 'logic' }] : []),
   ]
 
   if (isBlockField.value) {

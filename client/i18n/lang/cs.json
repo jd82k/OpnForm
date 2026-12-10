@@ -65,7 +65,12 @@
             "searchOrTypeToCreateNew": "Hledejte nebo napište pro vytvoření nového",
             "typeSomethingToAddAnOption": "Napište něco pro přidání možnosti",
             "noOptionAvailable": "Žádné dostupné možnosti",
-            "create": "Vytvořit"
+            "create": "Vytvořit",
+            "other": "Jiné",
+            "optionNoLongerAvailable": "Možnost „{option}“ již není k dispozici.",
+            "noOptionsAvailableNow": "Momentálně nejsou k dispozici žádné možnosti.",
+            "optionFull": "Obsazeno",
+            "placesLeft": "Volná místa: {count}"
         },
         "fileInput": {
             "cancelUpload": "Zrušit nahrávání",

@@ -46,6 +46,7 @@ import OpenForm from "../forms/OpenForm.vue"
 import { FormMode } from "~/lib/forms/FormModeStrategy.js"
 import { useFormManager } from '~/lib/forms/composables/useFormManager'
 import { useFormSubmissions } from "~/composables/query/forms/useFormSubmissions"
+import { setLogicMoment, submissionMoment } from "~/lib/forms/current-time.js"
 
 // Provide form size context for OpenForm (same pattern as OpenCompleteForm)
 provide('formSize', ref('sm'))
@@ -81,7 +82,10 @@ const setupFormManager = () => {
 // Initialize form manager
 formManager = setupFormManager()
 
-watch(() => props.show, (newShow) => {
+watch(() => props.show, (newShow, wasShown) => {
+  // Staff follow the form's logic as it was when the submission was made
+  if (newShow) setLogicMoment(submissionMoment(props.submission))
+  else if (wasShown) setLogicMoment(null)
   if (newShow) {
     nextTick(() => {
       formManager.initialize({
@@ -92,6 +96,10 @@ watch(() => props.show, (newShow) => {
     })
   }
 }, { immediate: true })
+
+onBeforeUnmount(() => {
+  if (props.show) setLogicMoment(null)
+})
 
 // Use form submissions composable for update
 const { updateSubmission } = useFormSubmissions()

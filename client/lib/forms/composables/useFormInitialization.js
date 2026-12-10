@@ -8,7 +8,7 @@ import { todayAnswer } from '~/lib/forms/date-value.js'
  * @fileoverview Composable for initializing form data, with complete handling of 
  * form state persistence, URL parameters, and default values.
  */
-export function useFormInitialization(formConfig, form, pendingSubmission) {
+export function useFormInitialization(formConfig, form, pendingSubmission, heldAnswers = null) {
 
   /**
      * Main method to initialize the form data.
@@ -23,6 +23,8 @@ export function useFormInitialization(formConfig, form, pendingSubmission) {
      * @param {URLSearchParams} [options.urlParams] - URL parameters
      * @param {Object} [options.defaultData] - Default data to apply
      * @param {Array} [options.fields] - Form fields for special handling
+     * @returns {Promise<String>} Where the answers came from: 'submission', 'draft' (the respondent's
+     *   own, from localStorage) or 'new' (URL parameters and default values)
      */
   const initialize = async (options = {}) => {
     const config = toValue(formConfig)
@@ -31,12 +33,13 @@ export function useFormInitialization(formConfig, form, pendingSubmission) {
     // 1. Reset form state
     form.reset()
     form.errors.clear()
+    if (heldAnswers) heldAnswers.value = {}
     
     // 2. Try loading from submission ID
     if (options.submissionId) {
       try {
         const loaded = await tryLoadFromSubmissionId(options.submissionId)
-        if (loaded) return // Exit if loaded successfully
+        if (loaded) return 'submission' // Exit if loaded successfully
       } catch (error) {
         // If 404 error, re-throw to show 404 page
         if (error?.statusCode === 404) {
@@ -48,7 +51,7 @@ export function useFormInitialization(formConfig, form, pendingSubmission) {
     
     // 3. Try loading from pendingSubmission
     if (!(options.skipPendingSubmission ?? false) && restorePendingSubmission()) {
-      return // Exit if loaded successfully
+      return 'draft' // Exit if loaded successfully
     }
     
     // 4. Apply URL parameters
@@ -66,6 +69,7 @@ export function useFormInitialization(formConfig, form, pendingSubmission) {
     
     // 7. Normalize field values before resolving visibility or rendering inputs.
     resetAndFill(form.data())
+    return 'new'
   }
   
   /**
@@ -109,7 +113,9 @@ export function useFormInitialization(formConfig, form, pendingSubmission) {
       const value = cleanData[field.id]
       if ((field.type === 'rating' && (value == null || value === '')) ||
           (field.type === 'slider' && (value == null || value === '' || !Number.isFinite(Number(value))))) {
-        implicitDefaults[field.id] = 0
+        // An untouched slider starts at its minimum, as the server refuses a value out of its range
+        const min = parseFloat(field.slider_min_value)
+        implicitDefaults[field.id] = field.type === 'slider' && Number.isFinite(min) ? min : 0
         delete cleanData[field.id]
         return
       }
@@ -259,6 +265,10 @@ export function useFormInitialization(formConfig, form, pendingSubmission) {
     return formsApi.submissions.get(slug, submissionIdValue)
       .then(submissionData => {
         if (submissionData.data) {
+          // A completed submission keeps the places its options have (see option-states.js)
+          if (heldAnswers) {
+            heldAnswers.value = submissionData.status === 'partial' ? {} : { ...submissionData.data }
+          }
           resetAndFill({
             ...submissionData.data, 
             submission_id: submissionIdValue

@@ -18,6 +18,12 @@ class FormSubmissionProcessor
             return true;
         }
 
+        // With a maximum number of submissions or option capacities, the limits are checked again
+        // while storing: a respondent over one must be told now, not have a queued job fail later
+        if ($form->max_submissions_count || FormOptionCapacity::formHasCapacity($form)) {
+            return true;
+        }
+
         // If PDF download is enabled, always process synchronously
         if ($form->pdf_download_enabled) {
             return true;

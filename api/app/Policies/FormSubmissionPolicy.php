@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Models\Forms\Form;
 use App\Models\Forms\FormSubmission;
 use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
@@ -23,6 +24,20 @@ class FormSubmissionPolicy
         }
 
         return $user->ownsForm($form);
+    }
+
+    /**
+     * Determine whether the user can add a submission to the form for someone, as they can update one.
+     */
+    public function create(User $user, Form $form)
+    {
+        $ownsAndWritable = $user->ownsForm($form) && !$form->workspace->isReadonlyUser($user);
+
+        if ($token = $user->currentAccessToken()) {
+            return $token->can('forms-write') && $ownsAndWritable;
+        }
+
+        return $ownsAndWritable;
     }
 
     /**

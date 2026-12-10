@@ -14,6 +14,7 @@ use App\Service\Forms\Analytics\UserAgentHelper;
 use App\Service\Forms\FormSubmissionProcessor;
 use App\Service\Forms\FormCleaner;
 use App\Service\Forms\SubmissionUrlService;
+use App\Service\Storage\FileUploadPathService;
 use App\Service\Storage\SafeFileResponseService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -80,6 +81,11 @@ class PublicFormController extends Controller
 
     public function showAsset(string $assetFileName, SafeFileResponseService $safeFileResponseService)
     {
+        if (!FileUploadPathService::isValidFileName($assetFileName)
+            || preg_match('/\p{C}/u', $assetFileName) !== 0) {
+            return $this->error(['message' => 'File not found.']);
+        }
+
         $path = FormController::ASSETS_UPLOAD_PATH . '/' . $assetFileName;
         if (!Storage::exists($path)) {
             return $this->error([
@@ -170,7 +176,7 @@ class PublicFormController extends Controller
             if ($form->pdf_download_enabled) {
                 $template = $form->pdfTemplates()->find($form->pdf_template_id);
                 if ($template) {
-                    $pdfDownloadUrl = SubmissionUrlService::buildPdfDownloadUrl($form, $template, $submission);
+                    $pdfDownloadUrl = SubmissionUrlService::buildPdfDownloadUrl($form, $template, $submission, forRespondent: true);
                 }
             }
 
@@ -179,6 +185,9 @@ class PublicFormController extends Controller
         } else {
             dispatch($job);
         }
+
+        // The redirect URL goes to the respondent, who never sees the answers to internal fields
+        $submissionData = array_diff_key($submissionData, array_flip($form->internalFieldIds()));
 
         // Return the response
         return $this->success(array_merge([

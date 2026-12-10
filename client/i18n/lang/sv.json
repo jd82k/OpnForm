@@ -65,7 +65,12 @@
             "searchOrTypeToCreateNew": "Sök eller skriv för att skapa nytt",
             "typeSomethingToAddAnOption": "Skriv något för att lägga till ett alternativ",
             "noOptionAvailable": "Inga alternativ tillgängliga",
-            "create": "Skapa"
+            "create": "Skapa",
+            "other": "Annat",
+            "optionNoLongerAvailable": "Alternativet ”{option}” är inte längre tillgängligt.",
+            "noOptionsAvailableNow": "Det finns inga tillgängliga alternativ just nu.",
+            "optionFull": "Fullt",
+            "placesLeft": "Platser kvar: {count}"
         },
         "fileInput": {
             "cancelUpload": "Avbryt uppladdning",

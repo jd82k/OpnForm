@@ -65,7 +65,12 @@
             "searchOrTypeToCreateNew": "शोधा किंवा नवीन तयार करण्यासाठी टाइप करा",
             "typeSomethingToAddAnOption": "पर्याय जोडण्यासाठी काहीतरी टाइप करा",
             "noOptionAvailable": "कोणताही पर्याय उपलब्ध नाही",
-            "create": "तयार करा"
+            "create": "तयार करा",
+            "other": "इतर",
+            "optionNoLongerAvailable": "“{option}” आता उपलब्ध नाही.",
+            "noOptionsAvailableNow": "सध्या कोणताही पर्याय उपलब्ध नाही.",
+            "optionFull": "भरले",
+            "placesLeft": "उरलेल्या जागा: {count}"
         },
         "fileInput": {
             "cancelUpload": "अपलोड रद्द करा",

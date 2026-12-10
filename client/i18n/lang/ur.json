@@ -65,7 +65,12 @@
             "searchOrTypeToCreateNew": "تلاش کریں یا نیا بنانے کے لیے ٹائپ کریں",
             "typeSomethingToAddAnOption": "ایک آپشن شامل کرنے کے لیے کچھ ٹائپ کریں",
             "noOptionAvailable": "کوئی آپشن دستیاب نہیں",
-            "create": "بنائیں"
+            "create": "بنائیں",
+            "other": "دیگر",
+            "optionNoLongerAvailable": "“{option}” اب دستیاب نہیں ہے۔",
+            "noOptionsAvailableNow": "اس وقت کوئی آپشن دستیاب نہیں۔",
+            "optionFull": "بھر گیا",
+            "placesLeft": "باقی جگہیں: {count}"
         },
         "fileInput": {
             "cancelUpload": "اپ لوڈ منسوخ کریں",

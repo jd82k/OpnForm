@@ -65,7 +65,12 @@
             "searchOrTypeToCreateNew": "Goleki utawa ketik kanggo nggawe anyar",
             "typeSomethingToAddAnOption": "Ketik samubarang kanggo nambah pilihan",
             "noOptionAvailable": "Ora ana pilihan sing cumawis",
-            "create": "Gawe"
+            "create": "Gawe",
+            "other": "Liyane",
+            "optionNoLongerAvailable": "“{option}” wis ora cumawis.",
+            "noOptionsAvailableNow": "Saiki ora ana pilihan sing cumawis.",
+            "optionFull": "Kebak",
+            "placesLeft": "Papan sing isih ana: {count}"
         },
         "fileInput": {
             "cancelUpload": "Batalake unggahan",

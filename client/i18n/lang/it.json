@@ -65,7 +65,12 @@
       "searchOrTypeToCreateNew": "Cerca o digita per aggiungere un'opzione",
       "typeSomethingToAddAnOption": "Digita qualcosa per aggiungere un'opzione",
       "noOptionAvailable": "Nessuna opzione disponibile",
-      "create": "Crea"
+      "create": "Crea",
+      "other": "Altro",
+      "optionNoLongerAvailable": "«{option}» non è più disponibile.",
+      "noOptionsAvailableNow": "Al momento non ci sono opzioni disponibili.",
+      "optionFull": "Esaurito",
+      "placesLeft": "Posti disponibili: {count}"
     },
     "fileInput": {
       "cancelUpload": "Annulla il caricamento",

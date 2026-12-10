@@ -242,6 +242,14 @@ describe('form visibility before inputs mount', () => {
 
       expect(fixture.form.control).toBe(0)
     })
+    it(`starts an empty ${style} slider at its minimum`, async () => {
+      const fixture = createFixture({ presentation_style: style })
+      fixture.config.value.properties[0] = { id: 'control', type: 'slider', slider_min_value: 3, slider_max_value: 9 }
+
+      await fixture.initialization.initialize()
+
+      expect(fixture.form.control).toBe(3)
+    })
     it.each([undefined, null, ''])(`keeps an empty ${style} scale unanswered (%s)`, async (value) => {
       const fixture = createFixture({ presentation_style: style })
       fixture.config.value.properties[0] = { id: 'control', type: 'scale' }
@@ -342,7 +350,7 @@ describe('form visibility before inputs mount', () => {
         // Resolve once before initialization, as consumers can do during setup.
         expect(variables.values.value.cv_total).toBeNull()
         const states = useFieldState(computed(() => fixture.form.data()), fixture.config,
-          ref(createFormModeStrategy(FormMode.LIVE)), variables.values)
+          ref(createFormModeStrategy(FormMode.LIVE)))
         await fixture.initialization.initialize(source === 'URL'
           ? { urlParams: new URLSearchParams({ control: '5' }) }
           : source === 'default data' ? { defaultData: data }
