@@ -232,3 +232,105 @@ it('tells the respondent whether the submission they open was completed', functi
         ->assertJsonPath('status', 'completed')
         ->assertJsonPath('data.class', 'Saturday');
 });
+
+function seasonField(array $extra = []): array
+{
+    return array_merge([
+        'id' => 'season', 'name' => 'Season', 'type' => 'select', 'shared_capacity' => 2,
+        'select' => ['options' => [
+            ['id' => 'early', 'name' => 'Early bird', 'shares_capacity' => true, 'capacity' => 1],
+            ['id' => 'regular', 'name' => 'Regular', 'shares_capacity' => true],
+            ['id' => 'summer', 'name' => 'Summer'],
+        ]],
+    ], $extra);
+}
+
+it('lets options share places, one a submission, and keeps a shared place when the answer changes', function () {
+    $form = capacityForm($this, [seasonField()]);
+    $answer = fn ($season) => $this->postJson(route('forms.answer', $form->slug), $this->generateFormSubmissionData($form, ['season' => $season]));
+
+    $answer('Early bird')->assertSuccessful();
+    $answer('Early bird')->assertStatus(422)->assertJsonValidationErrors(['season' => '“Early bird” is no longer available.']);
+    $answer('Regular')->assertSuccessful();
+    $answer('Regular')->assertStatus(422)->assertJsonValidationErrors(['season' => '“Regular” is no longer available.']);
+    $answer('Summer')->assertSuccessful();
+
+    $early = $form->submissions()->whereJsonContains('data->season', 'Early bird')->first();
+    (new StoreFormSubmissionJob($form, ['submission_id' => $early->id, 'season' => 'Regular']))->handle();
+    expect($early->fresh()->data['season'])->toBe('Regular');
+
+    $early->delete();
+    $answer('Early bird')->assertSuccessful();
+});
+
+it('takes a shared place for each sharing option a multi-select ticks', function () {
+    $form = capacityForm($this, [[
+        'id' => 'months', 'name' => 'Months', 'type' => 'multi_select', 'shared_capacity' => 3,
+        'multi_select' => ['options' => [
+            ['id' => 'jul', 'name' => 'July', 'shares_capacity' => true],
+            ['id' => 'aug', 'name' => 'August', 'shares_capacity' => true],
+        ]],
+    ]]);
+    $answer = fn ($months) => $this->postJson(route('forms.answer', $form->slug), $this->generateFormSubmissionData($form, ['months' => $months]));
+
+    $answer(['July', 'August'])->assertSuccessful();
+    $answer(['July', 'August'])->assertStatus(422)->assertJsonValidationErrors(['months' => '“July” is no longer available.']);
+    $answer(['August'])->assertSuccessful();
+    $answer(['July'])->assertStatus(422)->assertJsonValidationErrors(['months' => '“July” is no longer available.']);
+
+    // With all three places taken, an edit keeps the places it has but takes no more
+    $both = $form->submissions()->whereJsonContains('data->months', 'July')->first();
+    $one = $form->submissions()->whereKeyNot($both->id)->first();
+    $edit = fn ($submission, $months) => (new StoreFormSubmissionJob($form, ['submission_id' => $submission->id, 'months' => $months]))->handle();
+    expect(fn () => $edit($one, ['July', 'August']))->toThrow(Illuminate\Validation\ValidationException::class);
+    $edit($one, ['July']);
+    expect($one->fresh()->data['months'])->toBe(['July']);
+
+    // Unticking one frees its place
+    $edit($both, ['August']);
+    $edit($one, ['July', 'August']);
+    expect($one->fresh()->data['months'])->toBe(['July', 'August']);
+});
+
+it('serves the sharing options full when either their own or the shared places are taken', function () {
+    $form = capacityForm($this, [seasonField(['capacity_show_remaining' => true])]);
+    takePlaces($form, ['season' => 'Early bird']);
+
+    $team = $this->getJson(route('open.forms.show', $form->slug))->assertSuccessful()->json();
+    expect(collect($team['properties'])->firstWhere('id', 'season'))->toMatchArray(['shared_capacity' => 2, 'shared_taken' => 1])
+        ->and(servedOption($team, 'season', 'Early bird'))->toMatchArray(['full' => true, 'remaining' => 0, 'taken' => 1, 'capacity' => 1]);
+
+    $this->putJson(route('open.forms.update', $form->id), $team)->assertSuccessful();
+    expect(collect($form->fresh()->properties)->firstWhere('id', 'season'))->not->toHaveKey('shared_taken');
+
+    auth()->logout();
+    takePlaces($form, ['season' => 'Regular']);
+    $served = $this->getJson(route('forms.show', $form->slug))->assertSuccessful()->json();
+    expect(collect($served['properties'])->firstWhere('id', 'season'))->not->toHaveKeys(['shared_capacity', 'shared_taken'])
+        ->and(servedOption($served, 'season', 'Regular'))->toMatchArray(['full' => true, 'remaining' => 0])->not->toHaveKey('taken')
+        ->and(servedOption($served, 'season', 'Summer'))->not->toHaveKeys(['full', 'remaining']);
+});
+
+it('does not serve respondents shared places that no option shares yet', function () {
+    $season = seasonField();
+    $season['select']['options'] = array_map(fn ($option) => array_diff_key($option, ['shares_capacity' => true]), $season['select']['options']);
+    $form = capacityForm($this, [$season]);
+    auth()->logout();
+
+    $served = $this->getJson(route('forms.show', $form->slug))->assertSuccessful()->json();
+    expect(collect($served['properties'])->firstWhere('id', 'season'))->not->toHaveKey('shared_capacity');
+});
+
+it('rejects shared places that are not valid', function (array $field, string $error) {
+    $form = capacityForm($this, []);
+    $data = $form->toArray();
+    $data['properties'][] = $field;
+
+    $this->putJson(route('open.forms.update', $form->id), $data)
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['properties.' . (count($data['properties']) - 1) . ".$error"]);
+})->with([
+    'negative shared places' => [seasonField(['shared_capacity' => -1]), 'shared_capacity'],
+    'sharing that is not true or false' => [classField([], ['shares_capacity' => 'yes']), 'select.options.0.shares_capacity'],
+    'shared places on a field whose id is only digits' => [seasonField(['id' => '42']), 'id'],
+]);
