@@ -122,6 +122,9 @@ class FormTemplateRequest extends FormRequest
         if (is_array($structure['properties'] ?? null)) {
             $structure['properties'] = FormOptionCapacity::withoutCounts($structure['properties']);
         }
+        if (array_key_exists('settings', $structure)) {
+            $structure['settings'] = FormOptionCapacity::settingsWithoutCounts($structure['settings']);
+        }
 
         return $structure;
     }

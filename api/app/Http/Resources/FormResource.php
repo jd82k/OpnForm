@@ -92,6 +92,8 @@ class FormResource extends JsonResource
         if (is_array($data['properties'] ?? null) && FormOptionCapacity::formHasCapacity($this->resource)) {
             $data['properties'] = FormOptionCapacity::serve($this->resource, $data['properties'], $userIsFormOwner);
         }
+        // Shared places: how many each has taken for the team, none for respondents
+        $data['settings'] = FormOptionCapacity::serveSettings($this->resource, $data['settings'], $userIsFormOwner);
 
         return $data;
     }

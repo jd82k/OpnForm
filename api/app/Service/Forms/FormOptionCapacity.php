@@ -16,15 +16,16 @@ use App\Models\Forms\FormSubmission;
  * default, or hidden), "capacity_full_note" (shown next to a full closed option, "Full" by default),
  * "capacity_show_remaining" and "capacity_remaining_text" ("{count}" stands for the places left).
  *
- * Several options of a field may also share places: the field's "shared_capacity" is how many times
- * completed submissions may choose the options with "shares_capacity" true, each option ticked taking
- * one place. When they are taken, all of those options are full. An option may have places of its own
- * as well; it is full when either is taken. A submission keeps the shared places it has when it
- * changes to other sharing options, as long as it does not tick more of them.
+ * Places may also be shared, as quotas are in ticketing software such as pretix: the form's settings
+ * list its "capacity_pools", each with an "id", a "name" and a "capacity" (empty for no limit), and
+ * an option lists the ids of the pools it takes from in its own "capacity_pools", options of any
+ * field. Each option ticked takes one place in each of its pools, and is full when its own places
+ * or those of any of its pools are taken. A submission keeps the places it has in a pool when it
+ * changes to other options of the pool, as long as it does not tick more of them.
  *
  * The form is served with each limited option's "full", its "remaining" places when the field shows
- * them (the fewer of its own and the shared ones), and for the form's team "taken" (its own places)
- * and the field's "shared_taken"; respondents get neither capacity. Those counts are
+ * them (the fewest left of its own and its pools'), and for the form's team "taken" (its own places)
+ * and each pool's "taken"; respondents get neither capacities nor pools. Those counts are
  * kept for a minute, as the form's submissions count is, and forgotten when a submission of the form
  * is saved or deleted (ForgetOptionCapacityCounts). A submission is checked against counts made anew,
  * with the form locked (fullAnswers).
@@ -34,7 +35,10 @@ class FormOptionCapacity
     /** How long the counts served with the form are kept, at most. */
     private const SERVED_COUNTS_SECONDS = 60;
 
-    /** The option's capacity, or null without one. */
+    /** Where the form's settings list its pools, and an option the pools it takes from. */
+    public const POOLS = 'capacity_pools';
+
+    /** The option's or the pool's capacity, or null without one. */
     public static function capacity(mixed $option): ?int
     {
         $capacity = is_array($option) ? ($option['capacity'] ?? null) : null;
@@ -42,16 +46,58 @@ class FormOptionCapacity
         return is_int($capacity) && $capacity >= 0 ? $capacity : null;
     }
 
-    /** The places the field's sharing options have together, or null without them. */
-    public static function sharedCapacity(mixed $property): ?int
+    /**
+     * The pools of the form's settings that have a capacity: capacity by pool id.
+     *
+     * @return array<string, int>
+     */
+    public static function pools(mixed $settings): array
     {
-        $capacity = is_array($property) ? ($property['shared_capacity'] ?? null) : null;
-
-        return is_int($capacity) && $capacity >= 0 ? $capacity : null;
+        return array_filter(self::allPools($settings), fn (?int $capacity) => $capacity !== null);
     }
 
-    /** Whether any option of the field has a capacity, or some share the field's places. */
-    public static function hasCapacity(mixed $property): bool
+    /**
+     * The pools of the form's settings, those without a capacity (no limit) too: capacity by pool id.
+     *
+     * @return array<string, int|null>
+     */
+    public static function allPools(mixed $settings): array
+    {
+        $list = is_array($settings) && is_array($settings[self::POOLS] ?? null) ? $settings[self::POOLS] : [];
+        $pools = [];
+        foreach ($list as $pool) {
+            if (is_array($pool) && self::isPoolId($pool['id'] ?? null)) {
+                $pools[$pool['id']] = self::capacity($pool);
+            }
+        }
+
+        return $pools;
+    }
+
+    public static function isPoolId(mixed $id): bool
+    {
+        return is_string($id) && (bool) preg_match('/^[A-Za-z0-9_-]{1,64}$/', $id);
+    }
+
+    /**
+     * The ids of the pools given that the option takes places from.
+     *
+     * @param  array<string, int|null>  $pools
+     * @return string[]
+     */
+    public static function optionPools(mixed $option, array $pools): array
+    {
+        $ids = is_array($option) && is_array($option[self::POOLS] ?? null) ? $option[self::POOLS] : [];
+
+        return array_values(array_unique(array_filter($ids, fn ($id) => is_string($id) && array_key_exists($id, $pools))));
+    }
+
+    /**
+     * Whether any option of the field has a capacity or takes places from one of the pools given.
+     *
+     * @param  array<string, int>  $pools
+     */
+    public static function hasCapacity(mixed $property, array $pools = []): bool
     {
         // The id goes into a JSON path when counting, so only the usual characters of field ids
         if (!is_array($property) || !in_array($property['type'] ?? null, ['select', 'multi_select'], true)
@@ -59,32 +105,12 @@ class FormOptionCapacity
             return false;
         }
         foreach (FormOptionStates::options($property) as $option) {
-            if (self::capacity($option) !== null) {
+            if (self::capacity($option) !== null || self::optionPools($option, $pools) !== []) {
                 return true;
             }
         }
 
-        return self::shared($property) !== [];
-    }
-
-    /**
-     * The names of the options that share the field's places, none without shared places.
-     *
-     * @return string[]
-     */
-    public static function shared(array $property): array
-    {
-        if (self::sharedCapacity($property) === null) {
-            return [];
-        }
-        $names = [];
-        foreach (FormOptionStates::options($property) as $option) {
-            if (is_array($option) && ($option['shares_capacity'] ?? false) === true && self::isName($option['name'] ?? null)) {
-                $names[] = (string) $option['name'];
-            }
-        }
-
-        return array_values(array_unique($names));
+        return false;
     }
 
     /**
@@ -98,8 +124,9 @@ class FormOptionCapacity
 
     public static function formHasCapacity(Form $form): bool
     {
+        $pools = self::allPools($form->settings);
         foreach ($form->properties ?? [] as $property) {
-            if (self::hasCapacity($property)) {
+            if (self::hasCapacity($property, $pools)) {
                 return true;
             }
         }
@@ -117,28 +144,29 @@ class FormOptionCapacity
 
     /**
      * How many completed submissions chose each limited option, by field id and option name, and
-     * any of the options sharing a field's places, by field id. Counted in the database, one query
-     * per limited option and per field with shared places, and kept for a minute or until a
-     * submission of the form is saved or deleted.
+     * how many places each pool has taken, by pool id. Counted in the database, one query per
+     * limited option and per option of a pool, and kept for a minute or until a submission of the
+     * form is saved or deleted.
      *
-     * @return array{options: array<string, array<string, int>>, shared: array<string, int>}
+     * @return array{options: array<string, array<string, int>>, pools: array<string, int>}
      */
     private static function taken(Form $form): array
     {
         $names = self::limitedNames($form);
-        if ($names === []) {
-            return ['options' => [], 'shared' => []];
+        $members = self::members($form);
+        if ($names === [] && $members === []) {
+            return ['options' => [], 'pools' => []];
         }
 
-        return $form->remember(self::countsKey($names), self::SERVED_COUNTS_SECONDS, function () use ($form, $names): array {
-            $taken = ['options' => [], 'shared' => []];
+        return $form->remember(self::countsKey($names, $members), self::SERVED_COUNTS_SECONDS, function () use ($form, $names, $members): array {
+            $taken = ['options' => [], 'pools' => []];
             foreach ($names as $fieldId => $fieldNames) {
-                foreach ($fieldNames['own'] as $name) {
+                foreach ($fieldNames as $name) {
                     $taken['options'][$fieldId][$name] = self::count($form, $fieldId, $name, null);
                 }
-                if ($fieldNames['shared'] !== []) {
-                    $taken['shared'][$fieldId] = self::sharedCount($form, $fieldId, $fieldNames['shared'], null);
-                }
+            }
+            foreach ($members as $poolId => $fields) {
+                $taken['pools'][$poolId] = self::poolCount($form, $fields, null);
             }
 
             return $taken;
@@ -149,33 +177,29 @@ class FormOptionCapacity
     public static function forgetCounts(Form $form): void
     {
         $names = self::limitedNames($form);
-        if ($names !== []) {
-            $form->forget(self::countsKey($names));
+        $members = self::members($form);
+        if ($names !== [] || $members !== []) {
+            $form->forget(self::countsKey($names, $members));
         }
     }
 
     /**
-     * The names of the limited options and of those sharing places, by field id: what the counts are
-     * of. Their key goes by these, not by the form's whole fields: the counts serve() adds to them do
+     * What the counts are of: the names of the limited options by field id, and the options of each
+     * pool. Their key goes by these, not by the form's whole fields: the counts serve() adds to them do
      * not change it.
-     *
-     * @param  array<string, array{own: string[], shared: string[]}>  $names
      */
-    private static function countsKey(array $names): string
+    private static function countsKey(array $names, array $members): string
     {
-        return 'option_capacity_counts.'.md5(json_encode($names));
+        return 'option_capacity_counts.'.md5(json_encode([$names, $members]));
     }
 
-    /** @return array<string, array{own: string[], shared: string[]}> */
+    /** @return array<string, string[]> */
     private static function limitedNames(Form $form): array
     {
         $names = [];
         foreach ($form->properties ?? [] as $property) {
-            if (self::hasCapacity($property)) {
-                $names[$property['id']] = [
-                    'own' => array_map('strval', array_keys(self::limited($property))),
-                    'shared' => self::shared($property),
-                ];
+            if (self::hasCapacity($property) && ($limited = self::limited($property)) !== []) {
+                $names[$property['id']] = array_map('strval', array_keys($limited));
             }
         }
 
@@ -183,15 +207,50 @@ class FormOptionCapacity
     }
 
     /**
-     * The form's fields as served: each limited or sharing option with whether it is full, the places
-     * left when the field shows them, and for the form's team how many are taken (the field's shared
-     * places too); the capacities themselves only for the team.
+     * The options taking places from each pool of the form: their names by field id, by pool id.
+     *
+     * @return array<string, array<string, string[]>>
+     */
+    private static function members(Form $form): array
+    {
+        $pools = self::allPools($form->settings);
+        $members = [];
+        foreach ($form->properties ?? [] as $property) {
+            if (!self::hasCapacity($property, $pools)) {
+                continue;
+            }
+            foreach (FormOptionStates::options($property) as $option) {
+                if (!is_array($option) || !self::isName($option['name'] ?? null)) {
+                    continue;
+                }
+                foreach (self::optionPools($option, $pools) as $poolId) {
+                    $names = $members[$poolId][$property['id']] ?? [];
+                    if (!in_array((string) $option['name'], $names, true)) {
+                        $members[$poolId][$property['id']][] = (string) $option['name'];
+                    }
+                }
+            }
+        }
+        ksort($members);
+
+        return $members;
+    }
+
+    /**
+     * The form's fields as served: each limited option with whether it is full, the places left when
+     * the field shows them, and for the form's team how many of its own are taken; the capacities and
+     * the options' pools only for the team.
      */
     public static function serve(Form $form, array $properties, bool $forTeam): array
     {
+        $pools = self::pools($form->settings);
         $taken = self::taken($form);
+        $poolsLeft = [];
+        foreach ($pools as $poolId => $capacity) {
+            $poolsLeft[$poolId] = max(0, $capacity - ($taken['pools'][$poolId] ?? 0));
+        }
         foreach ($properties as &$property) {
-            if (!self::hasCapacity($property)) {
+            if (!self::hasCapacity($property, $pools)) {
                 continue;
             }
             // Where FormOptionStates::options() reads them: under the type, or at the field's root
@@ -201,25 +260,12 @@ class FormOptionCapacity
                 continue;
             }
             $showRemaining = ($property['capacity_show_remaining'] ?? false) === true;
-            $shared = self::shared($property);
-            $sharedLeft = null;
-            if ($shared !== []) {
-                $sharedTaken = $taken['shared'][$property['id']] ?? 0;
-                $sharedLeft = max(0, self::sharedCapacity($property) - $sharedTaken);
-                if ($forTeam) {
-                    $property['shared_taken'] = $sharedTaken;
-                }
-            }
             foreach ($options as $i => $option) {
-                if (!self::isName($option['name'] ?? null)) {
-                    continue;
-                }
-                $capacity = self::capacity($option);
-                $sharing = in_array((string) $option['name'], $shared, true);
-                if ($capacity === null && !$sharing) {
+                if (!is_array($option) || !self::isName($option['name'] ?? null)) {
                     continue;
                 }
                 $left = [];
+                $capacity = self::capacity($option);
                 if ($capacity !== null) {
                     $count = $taken['options'][$property['id']][(string) $option['name']] ?? 0;
                     $left[] = max(0, $capacity - $count);
@@ -227,15 +273,15 @@ class FormOptionCapacity
                         $option['taken'] = $count;
                     }
                 }
-                if ($sharing) {
-                    $left[] = $sharedLeft;
+                foreach (self::optionPools($option, $pools) as $poolId) {
+                    $left[] = $poolsLeft[$poolId];
+                }
+                if ($left === []) {
+                    continue;
                 }
                 $option['full'] = min($left) === 0;
                 if ($showRemaining) {
                     $option['remaining'] = min($left);
-                }
-                if (!$forTeam) {
-                    unset($option['capacity']);
                 }
                 $options[$i] = $option;
             }
@@ -243,16 +289,38 @@ class FormOptionCapacity
         }
         unset($property);
         if (!$forTeam) {
-            // Also where no option shares them yet
-            foreach ($properties as &$property) {
-                if (is_array($property)) {
-                    unset($property['shared_capacity']);
-                }
-            }
-            unset($property);
+            $properties = array_map(fn ($property) => self::mapOptions($property, function (array $option) {
+                unset($option['capacity'], $option[self::POOLS]);
+
+                return $option;
+            }), $properties);
         }
 
         return $properties;
+    }
+
+    /**
+     * The form's settings as served: for the form's team each pool with how many places it has
+     * taken, for respondents no pools.
+     */
+    public static function serveSettings(Form $form, mixed $settings, bool $forTeam): mixed
+    {
+        if (!is_array($settings) || !array_key_exists(self::POOLS, $settings)) {
+            return $settings;
+        }
+        if (!$forTeam) {
+            unset($settings[self::POOLS]);
+
+            return $settings === [] ? new \stdClass() : $settings;
+        }
+        $taken = self::taken($form)['pools'];
+        if (is_array($settings[self::POOLS])) {
+            $settings[self::POOLS] = array_map(fn ($pool) => is_array($pool) && self::isPoolId($pool['id'] ?? null)
+                ? array_merge($pool, ['taken' => $taken[$pool['id']] ?? 0])
+                : $pool, $settings[self::POOLS]);
+        }
+
+        return $settings;
     }
 
     /**
@@ -267,29 +335,43 @@ class FormOptionCapacity
      */
     public static function fullAnswers(Form $form, array $data, array $had, ?int $submissionId): array
     {
+        $pools = self::pools($form->settings);
         $full = [];
+        $answers = [];
+        $hadAnswers = [];
         foreach ($form->properties ?? [] as $property) {
-            if (!self::hasCapacity($property)) {
+            if (!self::hasCapacity($property, $pools)) {
                 continue;
             }
             $limited = self::limited($property);
-            $shared = self::shared($property);
-            $asOption = fn (string $answer): string => self::asOption($property, self::countedNames($property), $answer);
+            $asOption = fn (string $answer): string => self::asOption($property, self::countedNames($property, $pools), $answer);
             $fieldId = $property['id'];
-            $answers = array_unique(array_map($asOption, self::answers($data[$fieldId] ?? null)));
-            $hadAnswers = array_unique(array_map($asOption, self::answers($had[$fieldId] ?? null)));
-            $new = array_diff($answers, $hadAnswers);
-            foreach ($new as $name) {
+            $answers[$fieldId] = array_values(array_unique(array_map($asOption, self::answers($data[$fieldId] ?? null))));
+            $hadAnswers[$fieldId] = array_values(array_unique(array_map($asOption, self::answers($had[$fieldId] ?? null))));
+            foreach (array_diff($answers[$fieldId], $hadAnswers[$fieldId]) as $name) {
                 if (array_key_exists($name, $limited) && self::count($form, $fieldId, $name, $submissionId) >= $limited[$name]) {
                     $full[$fieldId][] = $name;
                 }
             }
-            // Each sharing option ticked takes a shared place; an edit keeps as many as it had
-            $sharing = array_values(array_intersect($new, $shared));
-            $ticked = count(array_intersect($answers, $shared));
-            if ($sharing !== [] && $ticked > count(array_intersect($hadAnswers, $shared))
-                && self::sharedCount($form, $fieldId, $shared, $submissionId) + $ticked > self::sharedCapacity($property)) {
-                $full[$fieldId] = array_values(array_unique(array_merge($full[$fieldId] ?? [], $sharing)));
+        }
+        // Each option of a pool ticked takes one of its places; an edit keeps as many as it had
+        foreach (self::members($form) as $poolId => $fields) {
+            $ticked = 0;
+            $hadTicked = 0;
+            $added = [];
+            foreach ($fields as $fieldId => $names) {
+                $ticked += count(array_intersect($answers[$fieldId] ?? [], $names));
+                $hadTicked += count(array_intersect($hadAnswers[$fieldId] ?? [], $names));
+                $new = array_values(array_diff(array_intersect($answers[$fieldId] ?? [], $names), $hadAnswers[$fieldId] ?? []));
+                if ($new !== []) {
+                    $added[$fieldId] = $new;
+                }
+            }
+            if (isset($pools[$poolId]) && $added !== [] && $ticked > $hadTicked
+                && self::poolCount($form, $fields, $submissionId) + $ticked > $pools[$poolId]) {
+                foreach ($added as $fieldId => $names) {
+                    $full[$fieldId] = array_values(array_unique(array_merge($full[$fieldId] ?? [], $names)));
+                }
             }
         }
 
@@ -302,12 +384,13 @@ class FormOptionCapacity
      */
     public static function withOptionNames(Form $form, array $data): array
     {
+        $pools = self::allPools($form->settings);
         foreach ($form->properties ?? [] as $property) {
             $fieldId = $property['id'] ?? null;
-            if (!self::hasCapacity($property) || !FormOptionStates::allowsOther($property) || !array_key_exists($fieldId, $data)) {
+            if (!self::hasCapacity($property, $pools) || !FormOptionStates::allowsOther($property) || !array_key_exists($fieldId, $data)) {
                 continue;
             }
-            $limited = self::countedNames($property);
+            $limited = self::countedNames($property, $pools);
             $value = $data[$fieldId];
             if (is_string($value)) {
                 $data[$fieldId] = self::asOption($property, $limited, $value);
@@ -332,10 +415,21 @@ class FormOptionCapacity
         return $limited;
     }
 
-    /** The names of the options that take places: limited or sharing the field's places. */
-    private static function countedNames(array $property): array
+    /**
+     * The names of the options that take places: with a capacity or taking from a pool.
+     *
+     * @param  array<string, int>  $pools
+     */
+    private static function countedNames(array $property, array $pools): array
     {
-        return array_values(array_unique(array_merge(array_map('strval', array_keys(self::limited($property))), self::shared($property))));
+        $names = array_map('strval', array_keys(self::limited($property)));
+        foreach (FormOptionStates::options($property) as $option) {
+            if (self::optionPools($option, $pools) !== [] && self::isName($option['name'] ?? null)) {
+                $names[] = (string) $option['name'];
+            }
+        }
+
+        return array_values(array_unique($names));
     }
 
     /** The counted option an answer of the respondent's own names, ignoring letter case and spaces around it. */
@@ -357,29 +451,46 @@ class FormOptionCapacity
     /** The fields without the counts serve() adds, as when they are stored or copied into a template. */
     public static function withoutCounts(array $properties): array
     {
-        foreach ($properties as &$property) {
-            if (!is_array($property)) {
-                continue;
-            }
-            unset($property['shared_taken']);
-            $strip = fn ($options) => array_map(function ($option) {
-                if (is_array($option)) {
-                    unset($option['full'], $option['remaining'], $option['taken']);
+        return array_map(fn ($property) => self::mapOptions($property, function (array $option) {
+            unset($option['full'], $option['remaining'], $option['taken']);
+
+            return $option;
+        }), $properties);
+    }
+
+    /** The form's settings without the counts serveSettings() adds, as when they are stored. */
+    public static function settingsWithoutCounts(mixed $settings): mixed
+    {
+        if (is_array($settings) && is_array($settings[self::POOLS] ?? null)) {
+            $settings[self::POOLS] = array_map(function ($pool) {
+                if (is_array($pool)) {
+                    unset($pool['taken']);
                 }
 
-                return $option;
-            }, $options);
-            $type = $property['type'] ?? null;
-            // Read by key, not as a dotted path: the structure of a template is not checked
-            if (in_array($type, ['select', 'multi_select'], true) && is_array($property[$type]['options'] ?? null)) {
-                $property[$type]['options'] = $strip($property[$type]['options']);
-            }
-            if (is_array($property['options'] ?? null)) {
-                $property['options'] = $strip($property['options']);
-            }
+                return $pool;
+            }, $settings[self::POOLS]);
         }
 
-        return $properties;
+        return $settings;
+    }
+
+    /** The field with the function applied to each of its options that is an array. */
+    private static function mapOptions(mixed $property, callable $map): mixed
+    {
+        if (!is_array($property)) {
+            return $property;
+        }
+        $each = fn ($options) => array_map(fn ($option) => is_array($option) ? $map($option) : $option, $options);
+        $type = $property['type'] ?? null;
+        // Read by key, not as a dotted path: the structure of a template is not checked
+        if (in_array($type, ['select', 'multi_select'], true) && is_array($property[$type]['options'] ?? null)) {
+            $property[$type]['options'] = $each($property[$type]['options']);
+        }
+        if (is_array($property['options'] ?? null)) {
+            $property['options'] = $each($property['options']);
+        }
+
+        return $property;
     }
 
     /** How many completed submissions, but the one given, chose the option of the field. */
@@ -395,14 +506,21 @@ class FormOptionCapacity
     }
 
     /**
-     * The shared places taken by completed submissions but the one given: one for each sharing
-     * option each chose.
+     * The places of a pool taken by completed submissions but the one given: one for each of its
+     * options each chose.
      *
-     * @param  string[]  $names
+     * @param  array<string, string[]>  $fields  The pool's options: their names by field id
      */
-    private static function sharedCount(Form $form, string $fieldId, array $names, ?int $exceptSubmissionId): int
+    private static function poolCount(Form $form, array $fields, ?int $exceptSubmissionId): int
     {
-        return array_sum(array_map(fn (string $name) => self::count($form, $fieldId, $name, $exceptSubmissionId), $names));
+        $count = 0;
+        foreach ($fields as $fieldId => $names) {
+            foreach ($names as $name) {
+                $count += self::count($form, $fieldId, $name, $exceptSubmissionId);
+            }
+        }
+
+        return $count;
     }
 
     /** @return string[] */
