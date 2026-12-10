@@ -13,6 +13,7 @@ use App\Rules\ValidPhoneInputRule;
 use App\Rules\ValidReCaptcha;
 use App\Rules\ValidUrl;
 use App\Service\Forms\FormLogicPropertyResolver;
+use App\Service\Forms\FormOptionCapacity;
 use App\Service\Forms\FormOptionStates;
 use App\Service\Forms\SubmissionAttribution;
 use DateTimeInterface;
@@ -196,6 +197,15 @@ class AnswerFormRequest extends FormRequest
                 $this->requestRules[$propertyId . '.*'] = $this->getPropertyRules($property);
             } else {
                 $rules = array_merge($rules, $this->getPropertyRules($property));
+            }
+
+            // A number that takes places takes as many as it says (see FormOptionCapacity)
+            if ($property['type'] === 'number' && FormOptionCapacity::takesPlaces($property, $this->form->settings)) {
+                array_push($rules, 'integer', 'min:0');
+            }
+            // A date whose day takes places is counted by its day, so the answer must start with it
+            if (FormOptionCapacity::countsDays($property, $this->form->settings)) {
+                $rules[] = 'regex:/^\d{4}-\d{2}-\d{2}/';
             }
 
             $this->requestRules[$propertyId] = $rules;

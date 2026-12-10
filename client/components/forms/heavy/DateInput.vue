@@ -46,6 +46,7 @@
               :range="props.dateRange"
               :min-value="calendarBounds.min"
               :max-value="calendarBounds.max"
+              :is-date-unavailable="isFullDay"
               :locale="props.locale"
               :week-starts-on="weekStart"
               :default-placeholder="calendarStart"
@@ -162,6 +163,8 @@ const props = defineProps({
   // '24', '12', or a time pattern such as HH:mm or h:mm a (date-format.js).
   timeFormat: { type: String, default: '24' },
   outputDateFormat: { type: String, default: STORED_FORMAT },
+  // Days that cannot be chosen, as yyyy-MM-dd: those with no places left
+  disabledDays: { type: Array, default: () => [] },
 })
 
 const {
@@ -218,6 +221,9 @@ const calendarStyle = computed(() => {
 })
 // Today is looked up again each time the calendar opens (a page can stay open past midnight).
 const calendarBounds = computed(() => (pickerOpen.value, limits({ ...props, withTime: false })))
+// A day with no places left shows struck out in the calendar and cannot be picked there; one typed
+// in is taken away by the form (option-states.js), with a message
+const isFullDay = date => props.disabledDays.includes(date.toString())
 const weekStart = computed(() => {
   try {
     const locale = new Intl.Locale(props.locale)

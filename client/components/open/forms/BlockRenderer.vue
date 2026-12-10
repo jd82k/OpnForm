@@ -150,7 +150,7 @@ import { useComponentRegistry } from '~/composables/components/useComponentRegis
 import TextBlock from '~/components/forms/core/TextBlock.vue'
 import { shuffleArray } from '~/lib/utils.js'
 import { getFieldOptions } from '~/lib/forms/field-options.js'
-import { OPTION_AVAILABLE, OPTION_CLOSED, OPTION_HIDDEN, heldAnswers, isFullFor } from '~/lib/forms/option-states.js'
+import { OPTION_AVAILABLE, OPTION_CLOSED, OPTION_HIDDEN, dayOf, fieldIsFullFor, heldAnswers, isFullFor, remainingFor } from '~/lib/forms/option-states.js'
 import { loadMentionParser } from '~/lib/forms/mention-parser-loader.js'
 
 const props = defineProps({
@@ -330,23 +330,56 @@ const displayedOptions = computed(() => {
     .map((option) => {
       const settings = raw.get(option.value)
       if (states?.[option.value] === OPTION_CLOSED) {
-        const note = isFullFor(settings, heldAnswerList.value)
+        const note = isFullFor(settings, heldAnswerList.value, formDataForMentions.value, props.formManager?.heldAnswers?.value || {})
           ? fullNote()
           : (settings?.closed_note || '')
         return { ...option, disabled: true, note }
       }
-      if (overCapacity.value && settings?.full === true) return { ...option, note: fullNote() }
-      return Number.isInteger(settings?.remaining) && settings.full !== true
-        ? { ...option, note: placesLeft(settings.remaining) }
+      if (overCapacity.value && isFullFor(settings, [], formDataForMentions.value)) return { ...option, note: fullNote() }
+      const left = remainingFor(settings, formDataForMentions.value)
+      return Number.isInteger(left) && left > 0
+        ? { ...option, note: placesLeft(left) }
         : option
     })
 })
 const otherState = computed(() => optionStates.value?.other ?? OPTION_AVAILABLE)
 
+// Checkbox and number fields with places, and date fields with places per day (see option-states.js):
+// full for respondents, a checkbox cannot be ticked, nor a full day chosen; staff, who may go over
+// (overCapacity) or see everything (showAllOptions), are only told
+const fieldPlaces = computed(() => {
+  const field = props.block
+  if (!field || !['checkbox', 'number', 'date'].includes(field.type)) return null
+  const data = formDataForMentions.value
+  const held = props.formManager?.heldAnswers?.value?.[field.id]
+  if (field.type === 'date') {
+    if (field.full !== true && !Array.isArray(field.full_dates) && !field.remaining_dates) return null
+    const heldDay = dayOf(held)
+    const day = dayOf(data?.[field.id])
+    const dayLeft = day === null ? null : (field.remaining_dates?.days?.[day] ?? field.remaining_dates?.other)
+    return {
+      full: field.full === true,
+      fullDates: (field.full_dates ?? []).filter(fullDay => fullDay !== heldDay),
+      remaining: Number.isInteger(dayLeft) ? dayLeft : null,
+    }
+  }
+  const takes = field.full !== undefined || field.full_on || field.remaining !== undefined
+  if (!takes) return null
+  const full = fieldIsFullFor(field, data, props.formManager?.heldAnswers?.value || {})
+  return { full, remaining: remainingFor(field, data), fullDates: [] }
+})
+
 // Under the field: the options taken away from the respondent's answers, and for a required field
 // whose options are all unavailable, that there are none to choose
 const optionMessages = computed(() => {
   const field = props.block
+  const places = fieldPlaces.value
+  if (field && places) {
+    const notices = showAllOptions.value ? [] : (props.formManager?.optionNotices?.value?.[field.id] ?? [])
+      .map(option => t('forms.select.optionNoLongerAvailable', { option }))
+    if (places.full) return [...notices, fullNote()]
+    return Number.isInteger(places.remaining) ? [...notices, placesLeft(places.remaining)] : notices
+  }
   if (!field || !['select', 'multi_select'].includes(field.type) || showAllOptions.value) return []
   const messages = (props.formManager?.optionNotices?.value?.[field.id] ?? [])
     .map(option => t('forms.select.optionNoLongerAvailable', { option }))
@@ -411,7 +444,8 @@ const boundProps = computed(() => {
     locale: (form.value?.language) ? form.value.language : 'en',
     media: shouldInjectBetweenMedia.value ? field.image : null,
     required: !!unified.required,
-    disabled: !!unified.effectiveDisabled
+    // A full checkbox cannot be ticked, nor a date chosen; a full number can still be answered 0
+    disabled: !!unified.effectiveDisabled || (fieldPlaces.value?.full === true && field.type !== 'number' && !showAllOptions.value && !overCapacity.value)
   }
 
   if (['text', 'email', 'rich_text', 'number'].includes(field.type) || (field.type === 'url' && !field.file_upload) || (field.type === 'phone_number' && field.use_simple_text_input)) {
@@ -459,6 +493,8 @@ const boundProps = computed(() => {
     if (field.date_range) inputProperties.dateRange = true
     if (field.disable_past_dates) inputProperties.disablePastDates = true
     else if (field.disable_future_dates) inputProperties.disableFutureDates = true
+    // Days with no places left (see fieldPlaces)
+    if (fieldPlaces.value?.fullDates?.length && !showAllOptions.value && !overCapacity.value) inputProperties.disabledDays = fieldPlaces.value.fullDates
   } else if (isFileField) {
     inputProperties.multiple = (field.multiple !== undefined && field.multiple)
     inputProperties.cameraUpload = (field.camera_upload !== undefined && field.camera_upload)
