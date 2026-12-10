@@ -48,6 +48,7 @@ import FormEditor from "~/components/open/forms/components/FormEditor.vue"
 import CreateFormBaseModal from "../../../components/pages/forms/create/CreateFormBaseModal.vue"
 import { resolveCreateFormState } from "~/lib/forms/resolve-create-form-state.js"
 import { hash } from "~/lib/utils.js"
+import { editorSnapshot } from "~/lib/forms/editor-snapshot.js"
 import { onBeforeRouteLeave } from "vue-router"
 
 definePageMeta({
@@ -133,7 +134,7 @@ onMounted(() => {
 // Methods
 const setFormAsClean = (formData) => {
   form.value = useForm(filterCustomCode(formData))
-  formInitialHash.value = hash(JSON.stringify(form.value.data()))
+  formInitialHash.value = hash(editorSnapshot(form.value.data()))
 }
 
 const formGenerated = (newForm) => {
@@ -148,7 +149,7 @@ const isDirty = () => {
   return (
     !loading.value &&
     formInitialHash.value &&
-    formInitialHash.value !== hash(JSON.stringify(form.value.data()))
+    formInitialHash.value !== hash(editorSnapshot(form.value.data()))
   )
 }
 </script>

@@ -318,3 +318,49 @@ test('opening the settings of fields made with only a name and a type keeps the 
     await expect(status, `field ${index + 1}`).toHaveText('All changes saved')
   }
 })
+
+test('turning switches on and off again, and adding shared places and taking them away, keeps the form clean', async ({ page, request }) => {
+  const current = await (await request.get(`${api}/open/forms/${form.id}`, { headers })).json()
+  const updated = await request.put(`${api}/open/forms/${form.id}`, { headers, data: { ...current,
+    properties: [
+      { id: 'size', name: 'Size', type: 'select', select: { options: [{ id: 'A', name: 'A', capacity: 3 }, { id: 'B', name: 'B', capacity_pools: ['boat'] }] } },
+      { id: 'when', name: 'When', type: 'date' },
+      { id: 'agree', name: 'Agree', type: 'checkbox' },
+    ],
+    settings: { ...(current.settings || {}), capacity_pools: [{ id: 'boat', name: 'Boat', capacity: 10 }] },
+  } })
+  expect(updated.ok(), await updated.text()).toBeTruthy()
+  // A submission, so the editor gets places taken and counts them again as places change
+  const answered = await request.post(`${api}/forms/${form.slug}/answer`, { headers, data: { size: 'A', completion_time: 1 } })
+  expect(answered.ok(), await answered.text()).toBeTruthy()
+
+  await page.goto(`/forms/${form.slug}/edit`)
+  const status = page.getByTestId('form-save-status')
+  await expect(status).toHaveText('All changes saved', { timeout: 15_000 })
+  const fieldSettings = page.getByTestId('form-field-settings')
+
+  await page.locator('.field-settings-button').nth(0).click({ force: true })
+  await expect(status, 'a select with places opened').toHaveText('All changes saved')
+  await fieldSettings.getByTestId('add-capacity-pool').click()
+  await fieldSettings.getByRole('button', { name: 'Remove Shared places 2' }).click()
+  await expect(status, 'shared places added and taken away').toHaveText('All changes saved')
+  const radio = fieldSettings.getByRole('switch', { name: 'Use radio buttons' })
+  await radio.click()
+  await expect(status, 'radio buttons turned on').toHaveText('Unsaved changes')
+  await radio.click()
+  await expect(status, 'radio buttons turned off again').toHaveText('All changes saved')
+
+  await page.locator('.field-settings-button').nth(1).click({ force: true })
+  for (const name of ['Include end date', 'Disable past dates', 'Hide field name']) {
+    const toggle = fieldSettings.getByRole('switch', { name })
+    await toggle.click()
+    await expect(status, `${name} turned on`).toHaveText('Unsaved changes')
+    await toggle.click()
+    await expect(status, `${name} turned off again`).toHaveText('All changes saved')
+  }
+
+  await page.locator('.field-settings-button').nth(2).click({ force: true })
+  await fieldSettings.getByRole('switch', { name: 'Use toggle switch' }).click()
+  await fieldSettings.getByRole('switch', { name: 'Use toggle switch' }).click()
+  await expect(status, 'toggle switch turned on and off again').toHaveText('All changes saved')
+})

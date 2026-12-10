@@ -38,6 +38,7 @@
 import FormEditor from "~/components/open/forms/components/FormEditor.vue"
 import { applyEditorFieldDefaults, applyEditorSettingsDefaults, setFormDefaults } from "~/composables/forms/initForm.js"
 import { hash } from "~/lib/utils.js"
+import { editorSnapshot } from "~/lib/forms/editor-snapshot.js"
 
 // Composables
 const route = useRoute()
@@ -74,7 +75,7 @@ function isDirty() {
       formInitialHash.value &&
       updatedForm.value &&
       formInitialHash.value !==
-        hash(JSON.stringify(updatedForm?.value?.data() ?? null))
+        hash(editorSnapshot(updatedForm?.value?.data() ?? null))
     )
   } catch {
     return false
@@ -83,7 +84,7 @@ function isDirty() {
 
 // The editor stays open after a save, and what it shows now counts as saved.
 function onSaved() {
-  formInitialHash.value = hash(JSON.stringify(updatedForm?.value?.data() ?? null))
+  formInitialHash.value = hash(editorSnapshot(updatedForm?.value?.data() ?? null))
 }
 
 function initUpdatedForm() {
@@ -99,7 +100,7 @@ function initUpdatedForm() {
   }
 
   nextTick(() => {
-    formInitialHash.value = hash(JSON.stringify(updatedForm?.value?.data() ?? null))
+    formInitialHash.value = hash(editorSnapshot(updatedForm?.value?.data() ?? null))
   })
 }
 
