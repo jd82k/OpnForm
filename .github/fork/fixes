@@ -1,0 +1,92 @@
+# The fixes in "patched", applied in this order: one line each, the branch, a link to its pull
+# request or issue upstream (or to where it comes from), and what it fixes, separated by tabs. Take
+# a line out once upstream has the fix in its main (PATCHED.md lists it under "Fixes now in
+# upstream's main").
+fix/phone-input-nanp-dial-code	https://github.com/OpnForm/OpnForm/pull/1451	The phone input's country list gives 21 countries of the +1 region a dial code with an area code, and Cayman Islands +345, so their numbers are corrupted
+feat/phone-example-placeholder	https://github.com/OpnForm/OpnForm/pull/1460	A phone field without a placeholder gives no hint of how a number is written in the selected country
+fix/embedded-form-shrink	https://github.com/OpnForm/OpnForm/pull/1452	An embedded form's frame never gets shorter
+fix/captcha-frame-height	https://github.com/OpnForm/OpnForm/pull/1453	Opening the captcha sets an embedded form's frame to 500 pixels, closing it to 0
+fix/hcaptcha-challenge-in-frame	https://github.com/OpnForm/OpnForm/pull/1454	In an embedded form the hCaptcha challenge opens in the middle of the form, far from its checkbox
+fix/submit-error-message	https://github.com/OpnForm/OpnForm/pull/1455	A failed submission shows the request ("[POST] ...: 429") instead of a message
+fix/submission-created-at-utc	https://github.com/OpnForm/OpnForm/pull/1456	The submissions table shows Created at in UTC, so an evening submission in the Americas shows the next day
+feat/rich-text-toolbar	https://github.com/OpnForm/OpnForm/pull/1457	The rich text toolbar hides formats the editor keeps (pasted colors, headings 3 to 6), so they cannot be seen or removed
+feat/rich-text-html-source	https://github.com/OpnForm/OpnForm/pull/1458	No way to edit a rich text's HTML, to paste markup from elsewhere
+feat/custom-date-format	https://github.com/OpnForm/OpnForm/pull/1459	A date field offers only two display formats, and emails show a month-first date with slashes
+# Pinned to this fork's last own commit on fix/enforce-field-limits (2d8a2f3a): upstream's maintainer
+# pushed commits to the pull request's branch on 2026-12-06 and #1466 no longer applies on them.
+# Use fix/enforce-field-limits again once the pull request is merged or settled.
+fork/enforce-field-limits	https://github.com/OpnForm/OpnForm/pull/1465	The server takes answers beyond a field's character limit, rating, scale or slider range, single file or left-out phone countries
+fix/validate-partial-submissions	https://github.com/OpnForm/OpnForm/pull/1466	A partial submission is saved without any check, whatever its values
+fix/signature-files	https://github.com/OpnForm/OpnForm/pull/1467	Any data or uploaded file is saved as a signature
+# Pinned to this fork's last own commit on fix/generated-ids (e707edb7), as above: upstream's
+# maintainer pushed commits to the pull request's branch on 2026-12-06.
+fork/generated-ids	https://github.com/OpnForm/OpnForm/pull/1468	A respondent can choose the UUID or auto-increment ID of their own submission
+feat/submission-completed-at	https://github.com/OpnForm/OpnForm/pull/1469	A partial submission finished later keeps only the moment it was started, not when it was submitted
+fix/partial-submission-update	https://github.com/OpnForm/OpnForm/pull/1470	Updating a submission through the API changes only the answers sent, as the API reference says, instead of failing on required fields or clearing the rest
+fix/team-edits-skip-integrations	https://github.com/OpnForm/OpnForm/pull/1471	Editing a submission as the form's team no longer resends notifications or adds another Google Sheets row
+feat/internal-fields	https://github.com/OpnForm/OpnForm/pull/1472	Internal fields: only the form's team fills them in, from the submissions table or the API; respondents never see or set them
+fix/hidden-field-answers	https://github.com/OpnForm/OpnForm/pull/1473	A submission keeps the answers to fields hidden by logic, which are not shown in notifications, and other fields' logic, validation and mentions still count them
+fix/preview-restart	https://github.com/OpnForm/OpnForm/pull/1478	The editor preview's Re-start does not bring the form back after a test submission
+feat/select-other-option	https://github.com/OpnForm/OpnForm/pull/1479	Radio buttons and checkboxes cannot have an Other choice where the respondent types their own answer
+fix/2fa-double-modal	https://github.com/OpnForm/OpnForm/pull/1449	Two 2FA windows stack on password login
+feat/cap-captcha	https://github.com/OpnForm/OpnForm/pull/1480	No captcha that runs on one's own server, only Google's reCAPTCHA and hCaptcha's service
+feat/stay-in-editor-after-save	https://github.com/OpnForm/OpnForm/pull/1481	Saving an existing form leaves the editor for the share page, so one cannot save and go on editing
+fix/missing-form-temporary-redirect	https://github.com/OpnForm/OpnForm/pull/1482	A form that cannot be shown, such as a draft, redirects with a 302, not a 301 browsers keep after it is published
+# Made on feat/custom-date-format, whose FieldOptions.vue date default it replaces: the same change
+# made to fit it. Use fix/editor-tabs-unsaved once upstream has one or the other.
+fork/editor-tabs-unsaved	https://github.com/OpnForm/OpnForm/pull/1483	Opening a field's settings, without changing anything, marks the form as having unsaved changes
+# Made on fix/hidden-field-answers: feat/time-conditions (its pull request's branch), which also
+# passes the submission time to fix/hidden-field-answers' fieldsHiddenByLogic.
+fork/time-conditions	https://github.com/OpnForm/OpnForm/pull/1484	Logic conditions cannot depend on the current date and time, e.g. to stop offering an early-bird option at a set time
+# Made on feat/select-other-option, as an exclusive option also unticks Other.
+feat/exclusive-option	https://github.com/OpnForm/OpnForm/pull/1485	Checkboxes cannot have an exclusive option such as "None of the above", which unticks the other answers
+# Made on fork/time-conditions and feat/exclusive-option (feat/option-logic, its pull request's
+# branch), with feat/internal-fields and fix/partial-submission-update merged in for FormModeStrategy.js.
+fork/option-logic	https://github.com/jd82k/OpnForm/tree/feat/option-logic	Options of a select field cannot close or hide by logic, so an option that is full or past its date stays open
+# This fork's own, never offered upstream: unlocks the licensed self-hosted features, all but single
+# sign-on, whose code (api/app/Enterprise) is under the OpnForm Enterprise license.
+feat/self-hosted-unlock	https://github.com/jd82k/OpnForm/tree/feat/self-hosted-unlock	Unlock the licensed self-hosted features, all but single sign-on, when no license key is stored
+# Bugs found in mon5termatt/OpnForm (.github/fork/other-fork), fixed here.
+fix/client-self-hosted-tier	https://github.com/OpnForm/OpnForm/pull/1488	The client ranks the self-hosted tier as free, so a licensed instance shows Slack and Discord as locked
+feat/submission-webhook	https://github.com/jd82k/OpnForm/tree/feat/submission-webhook	No way to learn, for every form, that a submission was completed, edited or deleted, without adding a webhook to each form, and deletions are never announced
+feat/submission-deletion-log	https://github.com/jd82k/OpnForm/tree/feat/submission-deletion-log	A deleted submission leaves no trace, so a service keeping a copy cannot tell it was deleted
+# Made on feat/submission-deletion-log, whose deletions it lists.
+feat/submission-changes	https://github.com/jd82k/OpnForm/tree/feat/submission-changes	No way to read only the submissions that changed since last time, deletions included, to keep a copy in sync
+fix/max-submissions-race	https://github.com/OpnForm/OpnForm/pull/1497	Respondents submitting the last places of a form with a submission limit at the same time are all accepted, going over the limit
+# Made on fork/option-logic, with fix/max-submissions-race merged in for its lock.
+fork/option-capacity	https://github.com/jd82k/OpnForm/tree/feat/option-capacity	Options of a select field can have a number of places, after which they are closed or hidden whatever their logic says
+# Made on fork/option-capacity, with feat/submission-completed-at, fix/team-edits-skip-integrations
+# and fix/validate-partial-submissions merged in; feat/staff-add-submission is made on it.
+feat/staff-follow-logic	https://github.com/jd82k/OpnForm/tree/feat/staff-follow-logic	Staff editing a submission follow the form's logic as at the moment it was made, and may go over an option's capacity
+# Made on feat/staff-follow-logic.
+feat/option-rules	https://github.com/jd82k/OpnForm/tree/feat/option-rules	An option has one logic rule, so it cannot open at one moment and close at another, or stay open for some respondents
+feat/staff-add-submission	https://github.com/jd82k/OpnForm/tree/feat/staff-add-submission	The form's team adds a submission for someone from the submissions table, as at the moment they give
+fix/editor-block-position	https://github.com/OpnForm/OpnForm/pull/1498	Add Block puts the block after the selected one, or at the end of the page shown (not at the top of the next page); a block moved in the list of blocks is the one selected, and its page is shown
+# Made on fork/editor-tabs-unsaved, with fix/submission-created-at-utc merged in for OpenDate.vue and feat/staff-add-submission for its Add submission window.
+feat/typed-date-input	https://github.com/jd82k/OpnForm/tree/feat/typed-date-input	The date question can only be filled in a calendar, which freezes on some iPhones, and a time can only show as 13:00 or 1:00 PM
+fix/height-transition	https://github.com/OpnForm/OpnForm/pull/1499	Fields that show and hide animate by their own height, and an embedded frame follows the form every frame
+fix/keep-stored-file-answers	https://github.com/jd82k/OpnForm/tree/fix/keep-stored-file-answers	Updating a submission rejects, or through the API silently drops, a stored file whose name had no Latin letters or holds letters that become two (such as ß), as its stored name is made again from itself
+# After fix/signature-files and fix/keep-stored-file-answers: without them some answers lose a file the respondent still has, and this would delete it.
+feat/delete-removed-submission-files	https://github.com/jd82k/OpnForm/tree/feat/delete-removed-submission-files	A file taken out of a submission's answers (a cleared upload question, a replaced file) stays stored, and downloadable from earlier versions, until the whole submission is deleted
+# Built on feat/typed-date-input: the same change, only resolving conflicts in the edit modal and form initialization.
+fork/edit-submission-latest-answers	https://github.com/OpnForm/OpnForm/pull/1501	Opening a submission again for editing showed, and saved back, the answers of its previous opening or of an outdated table row instead of the stored ones
+# Built on fork/edit-submission-latest-answers.
+feat/age-conditions	https://github.com/jd82k/OpnForm/tree/feat/age-conditions	Date questions get age conditions (Age Equals, Age Greater Than Or Equal To, ...) in logic and validation, counted to the day in the answer's time zone
+# Built on fork/edit-submission-latest-answers.
+feat/validate-on-blur	https://github.com/jd82k/OpnForm/tree/feat/validate-on-blur	A public form checks an answer with the server when the respondent leaves its field or completes a typed date, and again as they change an answer with an error
+fix/rich-text-steals-focus	https://github.com/OpnForm/OpnForm/pull/1507	Opening the settings of a field with help text moved the focus into the help text editor, so the editor's shortcuts (delete field, undo) did nothing until the user clicked elsewhere; a rich text answer with a default value took the focus on page load
+# Made on feat/age-conditions, whose date condition paths it extends, with feat/option-rules merged in.
+feat/field-rules	https://github.com/jd82k/OpnForm/tree/feat/field-rules	A field has one logic rule, so it cannot be shown for some respondents and hidden for others by conditions that differ
+fix/edit-closed-form	https://github.com/jd82k/OpnForm/tree/fix/edit-closed-form	Edit submission shows an empty window once the form is closed or has reached its submission limit
+# Made on feat/staff-add-submission, whose Add it checks against the form's dates.
+feat/form-opening-date	https://github.com/jd82k/OpnForm/tree/feat/form-opening-date	A form has a closing date but no opening date; a submission the team adds is checked against neither
+fix/sidebar-long-names	https://github.com/OpnForm/OpnForm/pull/1508	A long workspace name pushes the user menu (and Logout) out of the sidebar; a long form title pushes the phone menu button off screen
+# Made on feat/field-rules, on the date code of feat/typed-date-input.
+feat/date-of-birth	https://github.com/jd82k/OpnForm/tree/feat/date-of-birth	A date question can be a date of birth, whose answers show the day they were entered on wherever they are read
+# Made on feat/date-of-birth with fork/option-capacity merged in; it extends the places of fork/option-capacity, after feat/staff-follow-logic, feat/option-rules and feat/typed-date-input change the same code.
+fork/field-capacity	https://github.com/jd82k/OpnForm/tree/fork/field-capacity	Only options of select questions take places: a checkbox or number question cannot, a date question cannot have places per day, and shared places cannot be counted per day
+# Made on fork/field-capacity with feat/stay-in-editor-after-save merged in, as it reads the place counts these add and the editor page that one changes.
+fork/editor-unsaved-compare	https://github.com/jd82k/OpnForm/tree/fork/editor-unsaved-compare	The editor shows unsaved changes when nothing changed: a switch turned on and off again, shared places added and removed again, a select with places opened; and radio buttons turned on and off again leave the focused selector off
+fix/checkbox-help-toggles	https://github.com/OpnForm/OpnForm/pull/1516	Clicking a checkbox or switch's help text does nothing, though clicking its name toggles it
+# The public form's size limit (425 KiB gzip upstream) leaves no room for this fork's features; it measures the whole build, so it goes last.
+feat/public-form-bundle-budget	https://github.com/jd82k/OpnForm/tree/feat/public-form-bundle-budget	The public form bundle budget is 450 KiB gzip instead of 425, as this fork's features add to the public form

@@ -1,0 +1,4 @@
+[
+  { "name": "opnform-api", "dockerfile": "docker/Dockerfile.api" },
+  { "name": "opnform-client", "dockerfile": "docker/Dockerfile.client" }
+]
