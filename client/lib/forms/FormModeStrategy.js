@@ -38,6 +38,8 @@ export function createFormModeStrategy(mode) {
       showFontLink: false,
       showBranding: true,
       disableFields: false,
+      // The captcha guards respondents' submissions; the form's team editing or viewing one is signed in
+      showCaptcha: true,
       // When true, UI should force classic presentation regardless of form config
       forceClassicPresentation: false
     },
@@ -102,6 +104,7 @@ export function createFormModeStrategy(mode) {
       strategy.display.showInternalFields = true
       strategy.display.forceClassicPresentation = true
       strategy.display.showBranding = false
+      strategy.display.showCaptcha = false
       strategy.submission.enablePartialSubmissions = false
       break
 
@@ -139,6 +142,7 @@ export function createFormModeStrategy(mode) {
       strategy.display.disableFields = true
       strategy.display.forceClassicPresentation = true
       strategy.display.showBranding = false
+      strategy.display.showCaptcha = false
       strategy.submission.enablePartialSubmissions = false
       break
     
