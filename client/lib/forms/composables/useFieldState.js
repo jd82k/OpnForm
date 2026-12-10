@@ -99,7 +99,7 @@ export function useFieldState(formDataRef, formRef, strategyRef, heldRef = null)
     for (const field of properties) {
       if (!field?.id || !hasOptionStates(field)) continue
       try {
-        map.set(field.id, fieldOptionStates(field, answers.value.data, properties, heldAnswers(field, held)))
+        map.set(field.id, fieldOptionStates(field, answers.value.data, properties, heldAnswers(field, held), held === true ? {} : (held || {})))
       } catch {
         // A malformed rule leaves the options as they are
       }

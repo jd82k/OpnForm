@@ -3,6 +3,7 @@
 namespace App\Rules;
 
 use App\Models\Workspace;
+use App\Rules\PropertyValidators\CapacityPropertyValidator;
 use App\Rules\PropertyValidators\CorePropertyValidator;
 use App\Rules\PropertyValidators\DateComparisonPropertyValidator;
 use App\Rules\PropertyValidators\LogicPropertyValidator;
@@ -50,6 +51,7 @@ class FormPropertiesRule implements ValidationRule, ValidatorAwareRule, DataAwar
             new LogicPropertyValidator(),
             new DateComparisonPropertyValidator(),
             new SelectOptionsPropertyValidator(),
+            new CapacityPropertyValidator(),
         ];
     }
 
@@ -123,6 +125,18 @@ class FormPropertiesRule implements ValidationRule, ValidatorAwareRule, DataAwar
                         $allErrors[$errorKey] = [];
                     }
                     $allErrors[$errorKey][] = $message;
+                }
+            }
+        }
+
+        // Shared places counted per day: by a date field of the form without a time or a range
+        if (is_array($this->data['settings'] ?? null) && is_array($this->data['settings'][FormOptionCapacity::POOLS] ?? null)) {
+            $dayFields = collect($value)->filter(fn ($property) => FormOptionCapacity::isDayField($property))->pluck('id')->all();
+            foreach ($this->data['settings'][FormOptionCapacity::POOLS] as $poolIndex => $pool) {
+                $date = is_array($pool) ? ($pool['per_date'] ?? null) : null;
+                if ($date !== null && !in_array($date, $dayFields, true)) {
+                    $name = is_string($pool['name'] ?? null) ? $pool['name'] : 'Shared places';
+                    $allErrors["settings.capacity_pools.{$poolIndex}.per_date"][] = "“{$name}” are counted each day of a date question the form no longer has, or one with a time or an end date: count them in total or each day of another date question.";
                 }
             }
         }

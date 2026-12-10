@@ -157,6 +157,9 @@ class FormDataNormalizer
                 $property = $this->normalizeOptionalPropertySettings($property);
                 $property = $this->normalizeTypeSpecificSettings($property);
 
+                // Counts the API adds when serving a form with places (FormOptionCapacity)
+                $property = FormOptionCapacity::withoutCounts([$property])[0];
+
                 return $this->normalizeSelectOptions($property);
             })
             ->values()
@@ -264,9 +267,6 @@ class FormDataNormalizer
         if (! in_array($type, ['select', 'multi_select'], true)) {
             return $property;
         }
-
-        // Counts the API adds when serving a form with option capacities
-        $property = FormOptionCapacity::withoutCounts([$property])[0];
 
         $validDisplayModes = ['text_only', 'text_and_image', 'image_only'];
         if (! in_array($property['option_display_mode'] ?? 'text_only', $validDisplayModes, true)) {

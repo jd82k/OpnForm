@@ -407,9 +407,7 @@ class StoreFormSubmissionJob implements ShouldQueue
             $had = $completing ? [] : ($submission->data ?? []);
             $full = FormOptionCapacity::fullAnswers($limits, $formData, $had, $submission->exists ? $submission->id : null);
             if ($full !== []) {
-                $over = ValidationException::withMessages(collect($full)->map(
-                    fn (array $names) => array_map(fn ($name) => "“{$name}” is no longer available.", $names)
-                )->all());
+                $over = ValidationException::withMessages($full);
             }
         }
 

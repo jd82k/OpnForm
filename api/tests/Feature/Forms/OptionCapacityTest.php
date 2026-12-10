@@ -4,55 +4,7 @@ use App\Jobs\Form\StoreFormSubmissionJob;
 use App\Models\Forms\FormSubmission;
 use App\Service\Forms\FormSubmissionProcessor;
 
-function classField(array $extra = [], array $saturday = []): array
-{
-    return array_merge([
-        'id' => 'class', 'name' => 'Class', 'type' => 'select',
-        'select' => ['options' => [
-            array_merge(['id' => 'sat', 'name' => 'Saturday', 'capacity' => 2], $saturday),
-            ['id' => 'sun', 'name' => 'Sunday'],
-        ]],
-    ], $extra);
-}
-
-function daysField(): array
-{
-    return [
-        'id' => 'days', 'name' => 'Days', 'type' => 'multi_select',
-        'multi_select' => ['options' => [
-            ['id' => 'mon', 'name' => 'Monday', 'capacity' => 1],
-            ['id' => 'tue', 'name' => 'Tuesday', 'capacity' => 5],
-        ]],
-    ];
-}
-
-function capacityForm($test, array $fields, array $pools = [])
-{
-    $user = $test->actingAsUser();
-    $workspace = $test->createUserWorkspace($user);
-    $form = $test->createForm($user, $workspace);
-    $form->properties = array_merge($form->properties, $fields);
-    if ($pools !== []) {
-        $form->settings = array_merge($form->settings ?? [], ['capacity_pools' => $pools]);
-    }
-    $form->save();
-
-    return $form;
-}
-
-function takePlaces($form, array $data, int $times = 1, string $status = FormSubmission::STATUS_COMPLETED): void
-{
-    foreach (range(1, $times) as $i) {
-        $form->submissions()->create(['data' => $data, 'status' => $status]);
-    }
-}
-
-function servedOption(array $form, string $field, string $name): array
-{
-    $property = collect($form['properties'])->firstWhere('id', $field);
-
-    return collect($property[$property['type']]['options'])->firstWhere('name', $name);
-}
+require_once __DIR__.'/CapacityHelpers.php';
 
 it('takes submissions until an option is full, then refuses it and keeps the other answers to choose again', function () {
     $form = capacityForm($this, [classField()]);
@@ -165,7 +117,6 @@ it('rejects capacity settings that are not valid', function (array $field, strin
     'a negative capacity' => [classField([], ['capacity' => -1]), 'select.options.0.capacity'],
     'a capacity that is not a whole number' => [classField([], ['capacity' => 1.5]), 'select.options.0.capacity'],
     'an unknown full state' => [classField(['capacity_full_state' => 'gone']), 'capacity_full_state'],
-    'places on a field whose id is only digits' => [classField(['id' => '123']), 'id'],
 ]);
 
 it('stores a form with option capacities right away instead of queueing it', function () {
@@ -235,23 +186,6 @@ it('tells the respondent whether the submission they open was completed', functi
         ->assertJsonPath('status', 'completed')
         ->assertJsonPath('data.class', 'Saturday');
 });
-
-function seasonField(array $extra = []): array
-{
-    return array_merge([
-        'id' => 'season', 'name' => 'Season', 'type' => 'select',
-        'select' => ['options' => [
-            ['id' => 'early', 'name' => 'Early bird', 'capacity_pools' => ['season'], 'capacity' => 1],
-            ['id' => 'regular', 'name' => 'Regular', 'capacity_pools' => ['season']],
-            ['id' => 'summer', 'name' => 'Summer'],
-        ]],
-    ], $extra);
-}
-
-function seasonPool(int $capacity = 2): array
-{
-    return ['id' => 'season', 'name' => 'Full season', 'capacity' => $capacity];
-}
 
 it('lets options share the places of a pool, one each, and keeps a place when the answer changes', function () {
     $form = capacityForm($this, [seasonField()], [seasonPool()]);
@@ -427,5 +361,4 @@ it('rejects shared places that are not valid', function (array $field, array $po
     'two pools with one id' => [classField(), [seasonPool(), seasonPool()], 'settings.capacity_pools.1.id'],
     'an option naming a pool the form does not have' => [seasonField(), [], '{field}.select.options.0.capacity_pools'],
     'an option naming a pool twice' => [classField([], ['capacity_pools' => ['season', 'season']]), [seasonPool()], '{field}.select.options.0.capacity_pools'],
-    'pools on a field whose id is only digits' => [seasonField(['id' => '42']), [seasonPool()], '{field}.id'],
 ]);

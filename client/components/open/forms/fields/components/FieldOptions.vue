@@ -354,6 +354,13 @@
       />
     </div>
 
+    <!-- Places: checkbox, number and date questions -->
+    <FieldCapacityEditor
+      v-if="['checkbox', 'number', 'date'].includes(field.type)"
+      :field="field"
+      :form="form"
+    />
+
     <!-- select/multiselect Options   -->
     <SelectOptionEditor
       v-if="['select', 'multi_select'].includes(field.type)"
@@ -694,6 +701,7 @@ import MatrixFieldOptions from './MatrixFieldOptions.vue'
 import PaymentFieldOptions from './PaymentFieldOptions.vue'
 import HiddenRequiredDisabled from './HiddenRequiredDisabled.vue'
 import SelectOptionEditor from './SelectOptionEditor.vue'
+import FieldCapacityEditor from './FieldCapacityEditor.vue'
 import InputMaskOptions from './InputMaskOptions.vue'
 import EditorSectionHeader from '~/components/open/forms/components/form-components/EditorSectionHeader.vue'
 import PlanTag from '~/components/app/PlanTag.vue'
@@ -704,7 +712,7 @@ import BlockMediaOptions from '~/components/open/forms/components/media/BlockMed
 
 export default {
   name: 'FieldOptions',
-  components: { CountryFlag, MatrixFieldOptions, HiddenRequiredDisabled, EditorSectionHeader, PaymentFieldOptions, PlanTag, BlockMediaOptions, SelectOptionEditor, MentionInput, InputMaskOptions },
+  components: { CountryFlag, MatrixFieldOptions, HiddenRequiredDisabled, EditorSectionHeader, PaymentFieldOptions, PlanTag, BlockMediaOptions, SelectOptionEditor, FieldCapacityEditor, MentionInput, InputMaskOptions },
   props: {
     field: {
       type: Object,

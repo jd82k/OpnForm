@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { fieldOptionStates, hasOptionStates, optionRules, settleOptionAnswers, unavailableAnswers } from '~/lib/forms/option-states'
+import { fieldIsFullFor, fieldOptionStates, hasOptionStates, isFullFor, optionRules, remainingFor, settleOptionAnswers, unavailableAnswers } from '~/lib/forms/option-states'
 import { evaluateComputedVariables } from '~/composables/components/useParseMention.js'
 
 const cases = JSON.parse(readFileSync(new URL('../../../api/tests/fixtures/form-option-states.json', import.meta.url), 'utf8'))
@@ -84,6 +84,65 @@ describe('settleOptionAnswers', () => {
   it('leaves the answers alone when no field has option states', () => {
     const values = { program: 'Summer' }
     expect(settleOptionAnswers([select('program', [{ name: 'Summer' }])], values)).toEqual({ values, removed: {} })
+  })
+})
+
+describe('places counted per day, and checkbox, number and date fields with places', () => {
+  const day = { id: 'day', type: 'date' }
+  const boat = { name: 'Paddle', full_on: { day: ['2026-12-20'] }, remaining: 2, remaining_on: { day: { days: { '2026-12-20': 0, '2026-12-21': 1 }, other: 2 } } }
+
+  it('makes an option full on the days its places are taken, and tells the places left that day', () => {
+    expect(isFullFor(boat, [], { day: '2026-12-20T00:00:00-07:00' })).toBe(true)
+    expect(isFullFor(boat, [], { day: '2026-12-21' })).toBe(false)
+    expect(isFullFor(boat, [], {})).toBe(false)
+    expect(isFullFor(boat, ['Paddle'], { day: '2026-12-20' }, { day: '2026-12-20' })).toBe(false)
+    expect(remainingFor(boat, { day: '2026-12-21' })).toBe(1)
+    expect(remainingFor(boat, { day: '2026-12-25' })).toBe(2)
+    expect(remainingFor(boat, {})).toBe(2)
+  })
+
+  it('closes the option when the day chosen is full, and takes it away', () => {
+    const field = select('class', [boat, { name: 'Watch' }])
+    expect(fieldOptionStates(field, { day: '2026-12-20' }).options).toEqual({ Paddle: 'closed', Watch: 'available' })
+    expect(settleOptionAnswers([day, field], { day: '2026-12-20', class: 'Paddle' })).toEqual({
+      values: { day: '2026-12-20', class: null },
+      removed: { class: ['Paddle'] },
+    })
+  })
+
+  it('unticks a full checkbox, unless the submission being edited had ticked it', () => {
+    const dinner = { id: 'dinner', name: 'Dinner', type: 'checkbox', full: true }
+    expect(fieldIsFullFor(dinner, {})).toBe(true)
+    expect(settleOptionAnswers([dinner], { dinner: true })).toEqual({ values: { dinner: false }, removed: { dinner: ['Dinner'] } })
+    expect(settleOptionAnswers([dinner], { dinner: false }).removed).toEqual({})
+    expect(settleOptionAnswers([dinner], { dinner: true }, data => data, { dinner: true }).removed).toEqual({})
+    // Ticked as the API reads it, from an import or an integration
+    expect(settleOptionAnswers([dinner], { dinner: '1' }, data => data, { dinner: 1 }).removed).toEqual({})
+    expect(settleOptionAnswers([dinner], { dinner: 1 }).removed).toEqual({ dinner: ['Dinner'] })
+  })
+
+  it('keeps places held on one day only on that day, when the submission being edited moves to another', () => {
+    const bring = { id: 'bring', name: 'Bring a guest', type: 'checkbox', full_on: { day: ['2026-07-01', '2026-07-08'] } }
+    const held = { day: '2026-07-01', bring: true }
+    expect(fieldIsFullFor(bring, { day: '2026-07-01' }, held)).toBe(false)
+    expect(fieldIsFullFor(bring, { day: '2026-07-08' }, held)).toBe(true)
+    expect(isFullFor(boat, ['Paddle'], { day: '2026-12-20' }, { day: '2026-12-21' })).toBe(true)
+    expect(fieldOptionStates(select('class', [boat]), { day: '2026-12-20' }, [], ['Paddle'], { day: '2026-12-20' }).options).toEqual({ Paddle: 'available' })
+    expect(settleOptionAnswers([day, bring], { day: '2026-07-08', bring: true }, data => data, held).removed).toEqual({ bring: ['Bring a guest'] })
+  })
+
+  it('takes away a full day of a date field, but not the day the submission being edited had', () => {
+    const when = { id: 'when', type: 'date', full_dates: ['2026-12-20'] }
+    expect(settleOptionAnswers([when], { when: '2026-12-20' })).toEqual({ values: { when: null }, removed: { when: ['2026-12-20'] } })
+    expect(settleOptionAnswers([when], { when: '2026-12-21' }).removed).toEqual({})
+    expect(settleOptionAnswers([when], { when: '2026-12-20' }, data => data, { when: '2026-12-20' }).removed).toEqual({})
+  })
+
+  it('leaves a number field\'s answer to the API, which tells how many places are left', () => {
+    const guests = { id: 'guests', type: 'number', full: true }
+    expect(fieldIsFullFor(guests, {})).toBe(true)
+    expect(fieldIsFullFor(guests, {}, { guests: 2 })).toBe(false)
+    expect(settleOptionAnswers([guests], { guests: 3 }).removed).toEqual({})
   })
 })
 
