@@ -38,6 +38,15 @@ class FormOptionCapacity
     /** Where the form's settings list its pools, and an option the pools it takes from. */
     public const POOLS = 'capacity_pools';
 
+    /** The rules for the pools in a form's settings, wherever a form is saved. */
+    public const POOL_RULES = [
+        'settings.capacity_pools' => ['sometimes', 'array', 'max:50'],
+        'settings.capacity_pools.*' => ['array'],
+        'settings.capacity_pools.*.id' => ['required', 'string', 'distinct', 'regex:/^[A-Za-z0-9_-]{1,64}$/'],
+        'settings.capacity_pools.*.name' => ['nullable', 'string', 'max:255'],
+        'settings.capacity_pools.*.capacity' => ['present', 'nullable', 'integer:strict', 'min:0'],
+    ];
+
     /** The option's or the pool's capacity, or null without one. */
     public static function capacity(mixed $option): ?int
     {
@@ -288,15 +297,18 @@ class FormOptionCapacity
             data_set($property, implode('.', $path), $options);
         }
         unset($property);
-        if (!$forTeam) {
-            $properties = array_map(fn ($property) => self::mapOptions($property, function (array $option) {
-                unset($option['capacity'], $option[self::POOLS]);
 
-                return $option;
-            }), $properties);
-        }
+        return $forTeam ? $properties : self::withoutLimits($properties);
+    }
 
-        return $properties;
+    /** The fields without their options' capacities and pools, as respondents get them. */
+    public static function withoutLimits(array $properties): array
+    {
+        return array_map(fn ($property) => self::mapOptions($property, function (array $option) {
+            unset($option['capacity'], $option[self::POOLS]);
+
+            return $option;
+        }), $properties);
     }
 
     /**

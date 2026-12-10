@@ -91,6 +91,9 @@ class FormResource extends JsonResource
         // Options with a capacity: whether each is full, and its places left when shown
         if (is_array($data['properties'] ?? null) && FormOptionCapacity::formHasCapacity($this->resource)) {
             $data['properties'] = FormOptionCapacity::serve($this->resource, $data['properties'], $userIsFormOwner);
+        } elseif (is_array($data['properties'] ?? null) && !$userIsFormOwner) {
+            // Limits that count nothing, such as pools the form no longer has, are not served either
+            $data['properties'] = FormOptionCapacity::withoutLimits($data['properties']);
         }
         // Shared places: how many each has taken for the team, none for respondents
         $data['settings'] = FormOptionCapacity::serveSettings($this->resource, $data['settings'], $userIsFormOwner);
