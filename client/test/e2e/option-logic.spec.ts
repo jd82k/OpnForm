@@ -25,6 +25,16 @@ const properties = [
         { id: "Weekend", name: "Weekend", logic: { conditions: condition("program", "Summer"), actions: ["hide-option"] } },
         { id: "Early bird", name: "Early bird", default_state: "closed", closed_note: "Full" },
         { id: "Kids", name: "Kids", default_state: "hidden", logic: { conditions: condition("program", "Summer"), actions: ["show-option"] } },
+        // Hidden until a program is chosen, then the first rule met decides: closed for Full season, shown otherwise
+        {
+          id: "Juniors", name: "Juniors", default_state: "hidden", logic: [
+            { conditions: condition("program", "Full season"), actions: ["close-option"] },
+            {
+              conditions: { operatorIdentifier: "and", children: [{ identifier: "program", value: { operator: "is_not_empty", property_meta: { id: "program", type: "select" }, value: true } }] },
+              actions: ["show-option"],
+            },
+          ],
+        },
       ],
     },
     other_option: { logic: { conditions: condition("program", "Summer"), actions: ["close-option"] }, closed_note: "Not in summer" },
@@ -92,8 +102,10 @@ test("options follow their rules, and a choice taken away leaves a notice until 
   await expect(choice(page, "Early bird")).toHaveAttribute("aria-disabled", "true")
   await expect(choice(page, "Early bird")).toContainText("Full")
   await expect(choice(page, "Kids")).toHaveCount(0)
+  await expect(choice(page, "Juniors")).toHaveCount(0)
 
   await programChoice(page, "Full season").click()
+  await expect(choice(page, "Juniors")).toHaveAttribute("aria-disabled", "true")
   await choice(page, "Weekend").click()
   await expect(choice(page, "Weekend")).toHaveAttribute("aria-checked", "true")
 
@@ -102,6 +114,7 @@ test("options follow their rules, and a choice taken away leaves a notice until 
   await expect(choice(page, "Weekend")).toHaveCount(0)
   await expect(sessions(page)).toHaveText("“Weekend” is no longer available.")
   await expect(choice(page, "Kids")).toBeVisible()
+  await expect(choice(page, "Juniors")).not.toHaveAttribute("aria-disabled", "true")
   await expect(page.getByTestId("flat-select-other")).toHaveAttribute("aria-disabled", "true")
   await expect(page.getByTestId("flat-select-other")).toContainText("Not in summer")
 

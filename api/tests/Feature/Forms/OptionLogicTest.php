@@ -257,9 +257,8 @@ it('drops an option rule whose action makes no sense when the form is saved', fu
 
     expect(collect($form->fresh()->properties)->firstWhere('id', 'size')['select']['options'][1])->not->toHaveKey('logic');
 })->with([
-    'an action that does not suit the default state' => [[
-        'default_state' => 'hidden',
-        'logic' => ['conditions' => optionCondition('program', 'select', 'equals', 'Summer'), 'actions' => ['close-option']],
+    'an unknown action' => [[
+        'logic' => ['conditions' => optionCondition('program', 'select', 'equals', 'Summer'), 'actions' => ['hide-block']],
     ]],
     'two actions' => [[
         'logic' => ['conditions' => optionCondition('program', 'select', 'equals', 'Summer'), 'actions' => ['close-option', 'hide-option']],
@@ -269,13 +268,115 @@ it('drops an option rule whose action makes no sense when the form is saved', fu
 it('names the option when its rule is checked on its own', function () {
     $property = ['id' => 'size', 'type' => 'select', 'select' => ['options' => []]];
     $errors = (new \App\Rules\PropertyValidators\LogicPropertyValidator())->optionRuleErrors(
-        ['name' => 'XL', 'default_state' => 'hidden', 'logic' => ['conditions' => optionCondition('size', 'select', 'equals', 'S'), 'actions' => ['close-option']]],
+        ['name' => 'XL', 'default_state' => 'hidden', 'logic' => ['conditions' => optionCondition('size', 'select', 'equals', 'S'), 'actions' => ['require-answer']]],
         'select.options.0',
         $property,
         ['properties' => [$property], 'computed_variables' => []],
     );
 
-    expect($errors)->toBe(['select.options.0.logic.actions' => 'Option "XL": Choose one action for this option rule: show-option.']);
+    expect($errors)->toBe(['select.options.0.logic.actions' => 'Option "XL": Choose one action for this option rule: hide, close or open the option.']);
+});
+
+it('names the option and the rule when a list of rules is checked on its own', function () {
+    $property = ['id' => 'size', 'type' => 'select', 'select' => ['options' => []]];
+    $context = ['properties' => [$property], 'computed_variables' => []];
+    $validator = new \App\Rules\PropertyValidators\LogicPropertyValidator();
+    $good = ['conditions' => optionCondition('size', 'select', 'equals', 'S'), 'actions' => ['close-option']];
+
+    expect($validator->optionRuleErrors(['name' => 'XL', 'logic' => [$good, ['conditions' => null, 'actions' => ['hide-option']]]], 'select.options.0', $property, $context))
+        ->toBe(['select.options.0.logic.1.conditions' => 'Option "XL", rule 2: Add at least one condition or remove this option rule.'])
+        ->and($validator->optionRuleErrors(['name' => 'XL', 'logic' => [$good, 'x']], 'select.options.0', $property, $context))
+        ->toBe(['select.options.0.logic.1' => 'Option "XL", rule 2: the option rule must be an object.'])
+        ->and($validator->optionRuleErrors(['name' => 'XL', 'logic' => [$good, $good]], 'select.options.0', $property, $context))
+        ->toBe([]);
+});
+
+function fullSeasonRules(): array
+{
+    // Hidden until December 10, then available, then closed after March 31: the later rule first
+    return [
+        'id' => 'program', 'name' => 'Program', 'type' => 'select',
+        'select' => ['options' => [
+            ['id' => 'discount', 'name' => 'Full season (discount)'],
+            ['id' => 'full', 'name' => 'Full season', 'default_state' => 'hidden', 'logic' => [
+                ['conditions' => optionCondition('current_date_time', 'current_date_time', 'after', '2027-03-31T23:59:00-07:00'), 'actions' => ['close-option']],
+                ['conditions' => optionCondition('current_date_time', 'current_date_time', 'after', '2026-12-10T23:59:00-08:00'), 'actions' => ['show-option']],
+            ]],
+        ]],
+    ];
+}
+
+it('decides an option by the first of its rules met', function (string $now, bool $accepted) {
+    $form = formWithOptionLogic($this, [fullSeasonRules()]);
+
+    Carbon::setTestNow(Carbon::parse($now));
+    $response = $this->postJson(route('forms.answer', $form->slug), $this->generateFormSubmissionData($form, ['program' => 'Full season']));
+    if ($accepted) {
+        $response->assertSuccessful();
+    } else {
+        $response->assertStatus(422)->assertJsonValidationErrors(['program' => 'This option is no longer available.']);
+    }
+})->with([
+    'before December 11, hidden' => ['2026-12-10T12:00:00Z', false],
+    'in the season, shown' => ['2026-12-15T20:00:00Z', true],
+    'after March 31, closed though the rule below would show it' => ['2027-04-02T20:00:00Z', false],
+]);
+
+it('keeps a list of option rules, in order, when the form is saved', function () {
+    $form = formWithOptionLogic($this, [fullSeasonRules()]);
+    $formData = (new \App\Http\Resources\FormResource($form))->toArray(request());
+
+    $this->putJson(route('open.forms.update', $form), $formData)->assertSuccessful();
+
+    $logic = collect($form->fresh()->properties)->firstWhere('id', 'program')['select']['options'][1]['logic'];
+    expect(array_map(fn ($rule) => $rule['actions'], $logic))->toBe([['close-option'], ['show-option']]);
+});
+
+it('drops only the broken rules of a list when the form is saved, one rule left stored as an object', function (array $rules, mixed $expected) {
+    $form = formWithOptionLogic($this, [programField()]);
+    $formData = (new \App\Http\Resources\FormResource($form))->toArray(request());
+    $formData['properties'][] = [
+        'id' => 'size', 'name' => 'Size', 'type' => 'select',
+        'select' => ['options' => [['id' => 's', 'name' => 'S'], ['id' => 'xl', 'name' => 'XL', 'logic' => $rules]]],
+    ];
+
+    $this->putJson(route('open.forms.update', $form), $formData)->assertSuccessful();
+
+    $option = collect($form->fresh()->properties)->firstWhere('id', 'size')['select']['options'][1];
+    if ($expected === null) {
+        expect($option)->not->toHaveKey('logic');
+    } elseif (array_is_list($expected)) {
+        expect(array_map(fn ($rule) => $rule['actions'], $option['logic']))->toBe($expected);
+    } else {
+        expect($option['logic']['actions'])->toBe($expected['actions']);
+    }
+})->with([
+    'one rule left' => [[
+        ['conditions' => optionCondition('gone', 'select', 'equals', 'Summer'), 'actions' => ['close-option']],
+        ['conditions' => null, 'actions' => []],
+        ['conditions' => optionCondition('program', 'select', 'equals', 'Summer'), 'actions' => ['hide-option']],
+    ], ['actions' => ['hide-option']]],
+    'two rules left' => [[
+        ['conditions' => optionCondition('program', 'select', 'equals', 'Summer'), 'actions' => ['open-option']],
+        ['conditions' => optionCondition('program', 'select', 'equals', 'Summer'), 'actions' => ['make-it-optional']],
+        ['conditions' => optionCondition('program', 'select', 'equals', 'Full season'), 'actions' => ['close-option']],
+    ], [['open-option'], ['close-option']]],
+    'none left' => [[
+        ['conditions' => optionCondition('gone', 'select', 'equals', 'Summer'), 'actions' => ['close-option']],
+    ], null],
+]);
+
+it('refuses more option rules than an option may have', function () {
+    $form = formWithOptionLogic($this, [programField()]);
+    $formData = (new \App\Http\Resources\FormResource($form))->toArray(request());
+    $rule = ['conditions' => optionCondition('program', 'select', 'equals', 'Summer'), 'actions' => ['close-option']];
+    $formData['properties'][] = [
+        'id' => 'size', 'name' => 'Size', 'type' => 'select',
+        'select' => ['options' => [['id' => 'xl', 'name' => 'XL', 'logic' => array_fill(0, 21, $rule)]]],
+    ];
+
+    $response = $this->putJson(route('open.forms.update', $form), $formData)->assertStatus(422);
+    expect(json_encode($response->json('errors')))->toContain('at most 20 rules');
 });
 
 it('drops an option rule on a field since deleted when the form is saved, and keeps the field\'s own logic', function () {

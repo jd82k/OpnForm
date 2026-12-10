@@ -19,6 +19,9 @@ class LogicPropertyValidator implements PropertyValidatorInterface
 
     public const MAX_CONDITION_COUNT = 100;
 
+    /** The most logic rules an option may have */
+    public const MAX_OPTION_RULES = 20;
+
     public const ACTIONS_VALUES = [
         'show-block',
         'hide-block',
@@ -135,8 +138,8 @@ class LogicPropertyValidator implements PropertyValidatorInterface
     }
 
     /**
-     * The problems with an option's logic rule (an option, or a field's other_option), each message
-     * saying which option it is about.
+     * The problems with an option's logic rules (an option, or a field's other_option), each message
+     * saying which option it is about. Its logic is one rule (an object) or a list of them.
      *
      * @return array<string, string>
      */
@@ -150,25 +153,50 @@ class LogicPropertyValidator implements PropertyValidatorInterface
             ? 'Other'
             : 'Option "'.(is_scalar($option['name'] ?? null) ? $option['name'] : '').'"';
         if (! is_array($logic)) {
-            return [$path.'.logic' => $label.': the option rule must be an object.'];
+            return [$path.'.logic' => $label.': the option rules must be an object or a list.'];
         }
-        $conditions = $logic['conditions'] ?? null;
-        $actions = $logic['actions'] ?? [];
+        if (! array_is_list($logic)) {
+            return $this->optionSingleRuleErrors($logic, $path.'.logic', $label, $property, $context);
+        }
+        if (count($logic) > self::MAX_OPTION_RULES) {
+            return [$path.'.logic' => $label.': an option can have at most '.self::MAX_OPTION_RULES.' rules.'];
+        }
+
+        $errors = [];
+        foreach ($logic as $i => $rule) {
+            $errors += $this->optionSingleRuleErrors($rule, "{$path}.logic.{$i}", $label.', rule '.($i + 1), $property, $context);
+        }
+
+        return $errors;
+    }
+
+    /**
+     * The problems with one rule of an option, at the given path ("….logic", or "….logic.<n>" in a list).
+     *
+     * @return array<string, string>
+     */
+    public function optionSingleRuleErrors(mixed $rule, string $path, string $label, array $property, array $context): array
+    {
+        if (! is_array($rule) || ($rule !== [] && array_is_list($rule))) {
+            return [$path => $label.': the option rule must be an object.'];
+        }
+        $conditions = $rule['conditions'] ?? null;
+        $actions = $rule['actions'] ?? [];
         if ($conditions === null && $actions === []) {
             return [];
         }
 
         $errors = [];
         if ($conditions === null) {
-            $errors[$path.'.logic.conditions'] = 'Add at least one condition or remove this option rule.';
+            $errors[$path.'.conditions'] = 'Add at least one condition or remove this option rule.';
         } else {
             $conditionCount = 0;
-            $this->validateCondition($conditions, $path.'.logic.conditions', 1, $conditionCount, $property, $this->buildReferenceMap($context), $errors, true);
+            $this->validateCondition($conditions, $path.'.conditions', 1, $conditionCount, $property, $this->buildReferenceMap($context), $errors, true);
         }
 
-        $allowed = FormOptionStates::ACTIONS[FormOptionStates::defaultState($option)];
+        $allowed = array_keys(FormOptionStates::ACTION_STATES);
         if (! is_array($actions) || count($actions) !== 1 || ! in_array($actions[array_key_first($actions)], $allowed, true)) {
-            $errors[$path.'.logic.actions'] = 'Choose one action for this option rule: '.implode(' or ', $allowed).'.';
+            $errors[$path.'.actions'] = 'Choose one action for this option rule: hide, close or open the option.';
         }
 
         return array_map(fn ($message) => $label.': '.$message, $errors);

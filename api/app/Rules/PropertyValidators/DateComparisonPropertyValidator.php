@@ -30,11 +30,21 @@ class DateComparisonPropertyValidator implements PropertyValidatorInterface
         // The rules of a select's options and of its Other (see FormOptionStates)
         $type = $property['type'] ?? null;
         if (in_array($type, ['select', 'multi_select'], true)) {
+            $addRules = function (mixed $option, string $path) use (&$paths) {
+                $logic = is_array($option) ? ($option['logic'] ?? null) : null;
+                if (is_array($logic) && $logic !== [] && array_is_list($logic)) {
+                    foreach ($logic as $r => $rule) {
+                        $paths["{$path}.logic.{$r}.conditions"] = is_array($rule) ? ($rule['conditions'] ?? null) : null;
+                    }
+                } else {
+                    $paths["{$path}.logic.conditions"] = is_array($logic) ? ($logic['conditions'] ?? null) : null;
+                }
+            };
             foreach (is_array($property[$type]['options'] ?? null) ? $property[$type]['options'] : [] as $i => $option) {
-                $paths["{$type}.options.{$i}.logic.conditions"] = is_array($option) ? ($option['logic']['conditions'] ?? null) : null;
+                $addRules($option, "{$type}.options.{$i}");
             }
             if (FormOptionStates::allowsOther($property)) {
-                $paths['other_option.logic.conditions'] = is_array($property['other_option'] ?? null) ? ($property['other_option']['logic']['conditions'] ?? null) : null;
+                $addRules($property['other_option'] ?? null, 'other_option');
             }
         }
         foreach ($paths as $path => $conditions) {
